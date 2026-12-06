@@ -1,0 +1,14 @@
+{
+  "name": "uniflow-portal",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix e-commerce-cart install --include=dev && npm --prefix e-commerce-cart run build && npm --prefix e-commerce-cart/server install",
+    "start": "npm --prefix e-commerce-cart/server start",
+    "dev:server": "npm --prefix e-commerce-cart/server run dev",
+    "dev:client": "npm --prefix e-commerce-cart run dev",
+    "seed": "npm --prefix e-commerce-cart/server run seed"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
