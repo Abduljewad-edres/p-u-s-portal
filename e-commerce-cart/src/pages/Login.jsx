@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 
@@ -84,8 +84,8 @@ function Login() {
   };
 
   return (
-    <div style={{ minHeight: "80vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Arial", backgroundColor: "#f4f7f6" }}>
-      <div style={{ width: "380px", backgroundColor: "white", borderRadius: "12px", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", overflow: "hidden" }}>
+    <div className="uf-login-page">
+      <div className="uf-login-card">
 
         {/* Campus Logo */}
         <div style={{ backgroundColor: "#f4f7f6", padding: "20px 0 0", display: "flex", justifyContent: "center" }}>
@@ -115,7 +115,7 @@ function Login() {
           ))}
         </div>
 
-        <div style={{ padding: "25px" }}>
+        <div className="uf-login-body">
           {error   && <p style={{ color: "#e53935", backgroundColor: "#fdecea", padding: "10px", borderRadius: "6px", fontSize: "13px", margin: "0 0 15px" }}>{error}</p>}
           {success && <p style={{ color: "#2e7d32", backgroundColor: "#e8f5e9", padding: "10px", borderRadius: "6px", fontSize: "13px", margin: "0 0 15px" }}>{success}</p>}
 

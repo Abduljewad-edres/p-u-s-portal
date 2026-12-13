@@ -1,58 +1,7 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import api from "../services/api";
-
-function ProfileTab({ user, role, fields }) {
-  const storageKey = `profile_photo_${user?.id || role}`;
-  const [photo, setPhoto] = useState(() => localStorage.getItem(storageKey) || null);
-
-  const handlePhoto = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      localStorage.setItem(storageKey, ev.target.result);
-      setPhoto(ev.target.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemove = () => {
-    localStorage.removeItem(storageKey);
-    setPhoto(null);
-  };
-
-  return (
-    <div style={{ backgroundColor: "white", padding: "20px", borderRadius: "10px", boxShadow: "0 4px 12px rgba(0,0,0,0.05)", marginBottom: "20px" }}>
-      <h3 style={{ marginTop: 0, fontSize: "18px", color: "#042954", borderBottom: "2px solid #f0f1f3", paddingBottom: "12px" }}>👤 My Profile</h3>
-      <div style={{ display: "flex", gap: "30px", alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
-          <div style={{ width: "120px", height: "120px", borderRadius: "50%", border: "3px solid #042954", overflow: "hidden", backgroundColor: "#f0f1f3", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {photo
-              ? <img src={photo} alt="Profile" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <span style={{ fontSize: "48px" }}>👤</span>}
-          </div>
-          <label style={{ padding: "8px 16px", backgroundColor: "#042954", color: "white", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}>
-            {photo ? "Change Photo" : "Upload Photo"}
-            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
-          </label>
-          {photo && (
-            <button onClick={handleRemove} style={{ padding: "6px 14px", backgroundColor: "#e53935", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
-              Remove
-            </button>
-          )}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", flex: 1, minWidth: "260px" }}>
-          {fields.map(([label, value]) => (
-            <div key={label} style={{ padding: "12px", backgroundColor: "#f8faff", borderRadius: "6px", border: "1px solid #e1e8f0" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "#888", textTransform: "uppercase" }}>{label}</p>
-              <p style={{ margin: "4px 0 0", fontWeight: "bold", color: "#042954" }}>{value}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+import DashboardLayout from "../components/DashboardLayout";
+import ProfileTab from "../components/ProfileTab";
 
 function StudentDashboard() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user")) || { full_name: "Student", roll_number: "#0000" });
@@ -189,35 +138,24 @@ function StudentDashboard() {
   ];
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", fontFamily: "Arial", backgroundColor: "#f0f1f3" }}>
-
-      {/* SIDEBAR */}
-      <div style={{ width: "240px", backgroundColor: "#042954", color: "white", flexShrink: 0 }}>
-        <div style={{ padding: "20px", backgroundColor: "#ffc107", color: "#042954", fontWeight: "bold", textAlign: "center", fontSize: "20px" }}>
-          UniFlow <span style={{ fontSize: "12px" }}>STUDENT</span>
+    <DashboardLayout
+      brand={<>UniFlow <span style={{ fontSize: "12px" }}>STUDENT</span></>}
+      brandBg="#ffc107"
+      brandColor="#042954"
+      sidebarWidth="240px"
+      itemBorderColor="#05366d"
+      itemPadding="15px 25px"
+      backgroundColor="#f0f1f3"
+      sidebarItems={sidebarItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      topbarLeft={
+        <div>
+          <h2 style={{ margin: 0, color: "#042954", fontSize: "clamp(17px, 2.5vw, 22px)" }}>Welcome, {user.full_name}!</h2>
+          <p style={{ margin: 0, color: "#888", fontSize: "13px" }}>Roll No: {user.roll_number} | Section: {user.section || "—"}</p>
         </div>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {sidebarItems.map(item => (
-            <li key={item.key} onClick={() => setActiveTab(item.key)} style={{
-              padding: "15px 25px", cursor: "pointer", borderBottom: "1px solid #05366d",
-              fontSize: "14px", display: "flex", alignItems: "center", gap: "10px",
-              backgroundColor: activeTab === item.key ? "#001f3f" : "transparent",
-              color: activeTab === item.key ? "#ffc107" : "white",
-              fontWeight: activeTab === item.key ? "bold" : "normal"
-            }}>
-              {item.icon} {item.label}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* MAIN */}
-      <div style={{ flex: 1, overflow: "auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 30px", backgroundColor: "white", boxShadow: "0 2px 5px rgba(0,0,0,0.08)" }}>
-          <div>
-            <h2 style={{ margin: 0, color: "#042954" }}>Welcome, {user.full_name}!</h2>
-            <p style={{ margin: 0, color: "#888", fontSize: "13px" }}>Roll No: {user.roll_number} | Section: {user.section || "—"}</p>
-          </div>
+      }
+      topbarRight={
           <div style={{ position: "relative" }}>
             <button style={portalBtn} onClick={() => setShowCalendar(v => !v)}>
               📅 University Calendar
@@ -234,7 +172,7 @@ function StudentDashboard() {
               for (let d = 1; d <= daysInMonth; d++) cells.push(d);
               const monthName = calMonth.toLocaleString("default", { month: "long", year: "numeric" });
               return (
-                <div style={{ position: "absolute", right: 0, top: "44px", zIndex: 999, backgroundColor: "white", borderRadius: "10px", boxShadow: "0 8px 30px rgba(0,0,0,0.15)", padding: "16px", width: "280px" }}>
+                <div className="uf-calendar-popover">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                     <button onClick={() => setCalMonth(new Date(year, month - 1, 1))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "18px", color: "#042954" }}>‹</button>
                     <span style={{ fontWeight: "bold", color: "#042954", fontSize: "14px" }}>{monthName}</span>
@@ -271,14 +209,13 @@ function StudentDashboard() {
               );
             })()}
           </div>
-        </div>
-
-        <div style={{ padding: "30px" }}>
+      }
+    >
 
           {/* DASHBOARD */}
           {activeTab === "dashboard" && (
             <>
-              <div style={{ display: "flex", gap: "20px", marginBottom: "25px" }}>
+              <div className="uf-stats-row">
                 <div style={{ ...metricCard, borderLeft: "6px solid #4caf50" }}>
                   <p style={cardLabel}>Overall Attendance</p>
                   <h3 style={cardValue}>{overallAttendance}%</h3>
@@ -303,8 +240,8 @@ function StudentDashboard() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "25px" }}>
-                <div style={{ ...panel, flex: 1.5 }}>
+              <div className="uf-row">
+                <div style={{ ...panel, flex: 1.5, minWidth: 0 }}>
                   <h3 style={panelTitle}>📢 Latest Notices</h3>
                   {notices.length === 0
                     ? <p style={emptyMsg}>No announcements yet.</p>
@@ -374,7 +311,7 @@ function StudentDashboard() {
                 <h3 style={panelTitle}>✅ Enrolled Courses ({enrolledCourses.length})</h3>
                 {enrolledCourses.length === 0
                   ? <p style={emptyMsg}>You haven't enrolled in any courses yet. Browse available courses below.</p>
-                  : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "15px" }}>
+                  : <div className="uf-auto-grid">
                       {enrolledCourses.map(c => (
                         <div key={c.id} style={{ padding: "20px", backgroundColor: "#f0fff4", border: "1px solid #a5d6a7", borderRadius: "8px", borderTop: "4px solid #4caf50" }}>
                           <h4 style={{ margin: "0 0 8px", color: "#042954" }}>{c.course_name}</h4>
@@ -403,7 +340,7 @@ function StudentDashboard() {
                   </div>
                 ) : availableCourses.length === 0
                   ? <p style={emptyMsg}>No more courses available to enroll in for your current Year/Semester.</p>
-                  : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "15px" }}>
+                  : <div className="uf-auto-grid">
                       {availableCourses.map(c => (
                         <div key={c.id} style={{ padding: "20px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px", borderTop: "4px solid #042954" }}>
                           <h4 style={{ margin: "0 0 8px", color: "#042954" }}>{c.course_name}</h4>
@@ -429,7 +366,7 @@ function StudentDashboard() {
               <h3 style={panelTitle}>📝 Assignments</h3>
               {assignments.length === 0
                 ? <p style={emptyMsg}>No assignments posted yet.</p>
-                : <table style={tableStyle}>
+                : <div className="uf-table-wrap"><table style={tableStyle}>
                     <thead><tr style={theadRow}>
                       <th style={th}>Title</th><th style={th}>Course</th>
                       <th style={th}>Due Date</th><th style={th}>Assignment File</th>
@@ -485,14 +422,14 @@ function StudentDashboard() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>}
+                  </table></div>}
             </div>
           )}
 
           {/* MY GRADES */}
           {activeTab === "grades" && (
             <div style={panel}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <div className="uf-flex-between" style={{ marginBottom: "16px" }}>
                 <h3 style={{ ...panelTitle, margin: 0 }}>💯 My Grades</h3>
                 {performance.length > 0 && (
                   <button onClick={() => {
@@ -531,7 +468,7 @@ function StudentDashboard() {
                     return Object.entries(grouped).map(([label, grades]) => (
                       <div key={label} style={{ marginBottom: "24px" }}>
                         {/* Semester header with its own print button */}
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "#e3f2fd", padding: "8px 14px", borderRadius: "6px", marginBottom: "10px" }}>
+                        <div className="uf-flex-between" style={{ backgroundColor: "#e3f2fd", padding: "8px 14px", borderRadius: "6px", marginBottom: "10px" }}>
                           <h4 style={{ color: "#042954", margin: 0, fontSize: "14px" }}>📅 {label}</h4>
                           <button onClick={() => {
                             const w = window.open('', '_blank');
@@ -553,6 +490,7 @@ function StudentDashboard() {
                             🖨️ Print
                           </button>
                         </div>
+                        <div className="uf-table-wrap">
                         <table style={tableStyle}>
                           <thead><tr style={theadRow}>
                             <th style={th}>Course</th><th style={th}>Code</th>
@@ -576,6 +514,7 @@ function StudentDashboard() {
                             ))}
                           </tbody>
                         </table>
+                        </div>
                       </div>
                     ));
                   })()}
@@ -589,12 +528,13 @@ function StudentDashboard() {
               {attendance.length === 0
                 ? <p style={emptyMsg}>No attendance records yet.</p>
                 : <>
-                    <div style={{ display: "flex", gap: "15px", marginBottom: "20px" }}>
-                      <div style={{ ...metricCard, borderLeft: "6px solid #4caf50", flex: "none", width: "180px" }}>
+                    <div style={{ display: "flex", gap: "15px", marginBottom: "20px", flexWrap: "wrap" }}>
+                      <div style={{ ...metricCard, borderLeft: "6px solid #4caf50", flex: "0 1 200px" }}>
                         <p style={cardLabel}>Overall</p>
                         <h3 style={cardValue}>{overallAttendance}%</h3>
                       </div>
                     </div>
+                    <div className="uf-table-wrap">
                     <table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>Course</th><th style={th}>Total Classes</th>
@@ -618,6 +558,7 @@ function StudentDashboard() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   </>}
             </div>
           )}
@@ -646,7 +587,7 @@ function StudentDashboard() {
               {/* Transition fee alert banner */}
               {financial.filter(f => f.is_transition_fee && f.status !== 'paid').map(f => (
                 <div key={f.id} style={{ backgroundColor: "#fff3e0", border: "2px solid #ffa726", borderRadius: "10px", padding: "18px 22px", marginBottom: "16px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div className="uf-flex-between">
                     <div>
                       <div style={{ fontWeight: "bold", color: "#e65100", fontSize: "15px" }}>
                         ⚠️ Semester Fee Required — {f.description}
@@ -671,7 +612,7 @@ function StudentDashboard() {
 
               {paymentMessages.map(f => (
                 <div key={f.id} id={`pmsg-${f.id}`} style={{ backgroundColor: "#e8f5e9", border: "1px solid #a5d6a7", borderRadius: "8px", padding: "16px 20px", marginBottom: "16px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div className="uf-flex-between">
                     <div>
                       <div style={{ fontWeight: "bold", color: "#2e7d32", fontSize: "15px" }}>✅ Payment Confirmed by Admin</div>
                       <div style={{ fontSize: "13px", color: "#444", marginTop: "6px" }}>{f.payment_message}</div>
@@ -700,7 +641,7 @@ function StudentDashboard() {
 
               {financial.length === 0
                 ? <p style={emptyMsg}>No financial records found.</p>
-                : <table style={tableStyle}>
+                : <div className="uf-table-wrap"><table style={tableStyle}>
                     <thead><tr style={theadRow}>
                       <th style={th}>Description</th><th style={th}>Amount</th>
                       <th style={th}>Type</th><th style={th}>Due Date</th><th style={th}>Status</th><th style={th}>Action</th>
@@ -740,11 +681,11 @@ function StudentDashboard() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>}
+                  </table></div>}
 
               {receiptModal && (
-                <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <div style={{ backgroundColor: "white", borderRadius: "10px", padding: "28px", width: "420px", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal uf-modal--sm">
                     <h3 style={{ margin: "0 0 6px", color: "#042954" }}>🔎 Upload Payment Receipt</h3>
                     <p style={{ fontSize: "13px", color: "#666", margin: "0 0 18px" }}>
                       Amount due: <strong>ETB {receiptModal.amount}</strong> — {receiptModal.description || receiptModal.type}
@@ -811,7 +752,7 @@ function StudentDashboard() {
 
                   return (
                     <div key={key} style={{ backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "10px", padding: "20px", marginBottom: "20px", borderLeft: "4px solid #673ab7" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                      <div className="uf-flex-between" style={{ marginBottom: "16px" }}>
                         <div>
                           <div style={{ fontWeight: "bold", color: "#042954", fontSize: "16px" }}>👨‍🏫 {t.teacher_name}</div>
                           <div style={{ fontSize: "13px", color: "#888", marginTop: "3px" }}>📚 {t.course_name}</div>
@@ -928,9 +869,7 @@ function StudentDashboard() {
             ]} />
           )}
 
-        </div>
-      </div>
-    </div>
+    </DashboardLayout>
   );
 }
 

@@ -1,58 +1,7 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import api from "../services/api";
-
-function ProfileTab({ user, role, fields }) {
-  const storageKey = `profile_photo_${user?.id || role}`;
-  const [photo, setPhoto] = useState(() => localStorage.getItem(storageKey) || null);
-
-  const handlePhoto = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      localStorage.setItem(storageKey, ev.target.result);
-      setPhoto(ev.target.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemove = () => {
-    localStorage.removeItem(storageKey);
-    setPhoto(null);
-  };
-
-  return (
-    <div style={{ backgroundColor: "white", padding: "20px", borderRadius: "8px", boxShadow: "0 2px 10px rgba(0,0,0,0.05)", marginBottom: "20px" }}>
-      <h3 style={{ marginTop: 0, fontSize: "18px", color: "#042954", borderBottom: "2px solid #f0f1f3", paddingBottom: "12px" }}>My Profile</h3>
-      <div style={{ display: "flex", gap: "30px", alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
-          <div style={{ width: "120px", height: "120px", borderRadius: "50%", border: "3px solid #042954", overflow: "hidden", backgroundColor: "#f0f1f3", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {photo
-              ? <img src={photo} alt="Profile" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <span style={{ fontSize: "48px" }}>&#128100;</span>}
-          </div>
-          <label style={{ padding: "8px 16px", backgroundColor: "#042954", color: "white", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}>
-            {photo ? "Change Photo" : "Upload Photo"}
-            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
-          </label>
-          {photo && (
-            <button onClick={handleRemove} style={{ padding: "6px 14px", backgroundColor: "#e53935", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
-              Remove
-            </button>
-          )}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", flex: 1, minWidth: "260px" }}>
-          {fields.map(([label, value]) => (
-            <div key={label} style={{ padding: "12px", backgroundColor: "#f8faff", borderRadius: "6px", border: "1px solid #e1e8f0" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "#888", textTransform: "uppercase" }}>{label}</p>
-              <p style={{ margin: "4px 0 0", fontWeight: "bold", color: "#042954" }}>{value}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+import DashboardLayout from "../components/DashboardLayout";
+import ProfileTab from "../components/ProfileTab";
 
 function TeacherDashboard() {
   const user = JSON.parse(localStorage.getItem("user")) || { full_name: "Teacher" };
@@ -207,38 +156,24 @@ function TeacherDashboard() {
   );
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", fontFamily: "Arial", backgroundColor: "#f0f1f3" }}>
-
-      <div style={{ width: "240px", backgroundColor: "#042954", color: "white", flexShrink: 0 }}>
-        <div style={{ padding: "20px", backgroundColor: "#673ab7", color: "white", fontWeight: "bold", textAlign: "center", fontSize: "20px" }}>
-          UniFlow <span style={{ fontSize: "12px" }}>TEACHER</span>
-        </div>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {sidebarItems.map(item => (
-            <li key={item.key} onClick={() => setActiveTab(item.key)} style={{
-              padding: "15px 25px", cursor: "pointer", borderBottom: "1px solid #05366d",
-              fontSize: "14px", display: "flex", alignItems: "center", gap: "10px",
-              backgroundColor: activeTab === item.key ? "#001f3f" : "transparent",
-              color: activeTab === item.key ? "#ffc107" : "white",
-              fontWeight: activeTab === item.key ? "bold" : "normal"
-            }}>
-              {item.icon} {item.label}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div style={{ flex: 1, overflow: "auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 30px", height: "60px", backgroundColor: "white", boxShadow: "0 2px 5px rgba(0,0,0,0.08)" }}>
-          <h3 style={{ margin: 0, color: "#042954" }}>Instructor Dashboard</h3>
-          <span style={{ fontWeight: "bold" }}>{user.full_name}</span>
-        </div>
-
-        <div style={{ padding: "30px" }}>
+    <DashboardLayout
+      brand={<>UniFlow <span style={{ fontSize: "12px" }}>TEACHER</span></>}
+      brandBg="#673ab7"
+      brandColor="white"
+      sidebarWidth="240px"
+      itemBorderColor="#05366d"
+      itemPadding="15px 25px"
+      backgroundColor="#f0f1f3"
+      sidebarItems={sidebarItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      topbarLeft={<h3 style={{ margin: 0, color: "#042954" }}>Instructor Dashboard</h3>}
+      topbarRight={<span style={{ fontWeight: "bold" }}>{user.full_name}</span>}
+    >
 
           {activeTab === "dashboard" && (
             <>
-              <div style={{ display: "flex", gap: "20px", marginBottom: "25px" }}>
+              <div className="uf-stats-row">
                 <div style={{ ...statCard, backgroundColor: "#fff0da", borderTop: "5px solid #ff9800" }}>
                   <h3 style={{ color: "#ff9800", fontSize: "30px", margin: 0 }}>{stats.courses}</h3>
                   <p style={{ color: "#ff9800", margin: "5px 0" }}>Courses Assigned</p>
@@ -256,13 +191,13 @@ function TeacherDashboard() {
                   <p style={{ color: "#4caf50", margin: "5px 0" }}>Total Courses</p>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: "20px" }}>
-                <div style={{ ...panel, flex: 2 }}>
+              <div className="uf-row">
+                <div style={{ ...panel, flex: 2, minWidth: 0 }}>
                   <h3 style={panelTitle}>My Assigned Courses</h3>
                   {courses.length === 0
                     ? <p style={emptyMsg}>No courses assigned yet.</p>
                     : courses.map(c => (
-                      <div key={c.id} style={{ padding: "12px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "6px", marginBottom: "10px", display: "flex", justifyContent: "space-between" }}>
+                      <div key={c.id} className="uf-flex-between" style={{ padding: "12px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "6px", marginBottom: "10px" }}>
                         <div>
                           <strong style={{ color: "#042954" }}>{c.course_name}</strong>
                           <span style={{ marginLeft: "10px", fontSize: "12px", color: "#888" }}>{c.course_code}</span>
@@ -307,7 +242,7 @@ function TeacherDashboard() {
                       </span>
                       <span style={{ fontSize: "13px", color: "#888" }}>{sectionStudents.length} student(s)</span>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "12px" }}>
+                    <div className="uf-auto-grid-sm">
                       {sectionStudents.map(s => (
                         <div key={s.id} style={{ padding: "15px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px", borderLeft: "4px solid #673ab7" }}>
                           <div style={{ fontWeight: "bold", color: "#042954", fontSize: "14px" }}>{s.full_name}</div>
@@ -326,7 +261,7 @@ function TeacherDashboard() {
               <h3 style={panelTitle}>My Courses</h3>
               {courses.length === 0
                 ? <p style={emptyMsg}>No courses assigned yet.</p>
-                : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "15px" }}>
+                : <div className="uf-auto-grid">
                     {courses.map(c => (
                       <div key={c.id} style={{ padding: "20px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px", borderTop: "4px solid #673ab7" }}>
                         <h4 style={{ margin: "0 0 8px", color: "#042954" }}>{c.course_name}</h4>
@@ -343,7 +278,7 @@ function TeacherDashboard() {
             <div style={panel}>
               <h3 style={panelTitle}>Assignments</h3>
               <CourseSelector />
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+              <div className="uf-form-row">
                 <input style={inputStyle} placeholder="Assignment Title *" value={newAssignment.title} onChange={e => setNewAssignment({...newAssignment, title: e.target.value})} />
                 <input style={inputStyle} placeholder="Description" value={newAssignment.description} onChange={e => setNewAssignment({...newAssignment, description: e.target.value})} />
                 <input style={inputStyle} type="date" value={newAssignment.due_date} onChange={e => setNewAssignment({...newAssignment, due_date: e.target.value})} />
@@ -368,7 +303,7 @@ function TeacherDashboard() {
                 : assignments.map(a => (
                   <div key={a.id} style={{ marginBottom: "16px", border: "1px solid #e1e8f0", borderRadius: "8px", overflow: "hidden" }}>
                     {/* Assignment row */}
-                    <div style={{ display: "grid", gridTemplateColumns: "2fr 2fr 1fr 1fr 1fr 0.5fr", alignItems: "center", padding: "12px 16px", backgroundColor: "#f8faff" }}>
+                    <div className="uf-assignment-row">
                       <div>
                         <div style={{ fontWeight: "bold", color: "#042954" }}>{a.title}</div>
                         <div style={{ fontSize: "12px", color: "#888" }}>{a.description || ""}</div>
@@ -411,7 +346,7 @@ function TeacherDashboard() {
                       <div style={{ padding: "12px 16px", borderTop: "1px solid #e1e8f0", backgroundColor: "white" }}>
                         {!assignmentSubmissions[a.id] || assignmentSubmissions[a.id].length === 0
                           ? <p style={{ color: "#999", fontSize: "13px", margin: 0 }}>No submissions yet.</p>
-                          : <table style={tableStyle}>
+                          : <div className="uf-table-wrap"><table style={tableStyle}>
                               <thead><tr style={theadRow}>
                                 <th style={th}>Student</th><th style={th}>Roll No</th>
                                 <th style={th}>Submitted At</th><th style={th}>File</th>
@@ -436,7 +371,7 @@ function TeacherDashboard() {
                                   </tr>
                                 ))}
                               </tbody>
-                            </table>}
+                            </table></div>}
                       </div>
                     )}
                   </div>
@@ -459,7 +394,7 @@ function TeacherDashboard() {
               <h3 style={panelTitle}>Upload Grades</h3>
               {students.length === 0
                 ? <p style={emptyMsg}>No students found for this course.</p>
-                : <div style={{ overflowX: "auto" }}>
+                : <div className="uf-table-wrap">
                     <table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>Name</th><th style={th}>Roll No</th>
@@ -523,6 +458,7 @@ function TeacherDashboard() {
               {students.length === 0
                 ? <p style={emptyMsg}>No students found for this course.</p>
                 : <>
+                    <div className="uf-table-wrap">
                     <table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th><th style={th}>Status</th>
@@ -536,24 +472,28 @@ function TeacherDashboard() {
                               <td style={td}>{s.full_name}</td>
                               <td style={td}>{s.roll_number}</td>
                               <td style={td}>
-                                {["present", "absent", "late"].map(status => (
-                                  <label key={status} style={{ marginRight: "12px", fontSize: "13px", cursor: "pointer" }}>
-                                    <input type="radio" name={`att-${s.id}`} value={status}
-                                      checked={rec?.status === status}
-                                      onChange={() => handleAttendanceChange(s.id, status)}
-                                      style={{ marginRight: "4px" }} />
-                                    {status.charAt(0).toUpperCase() + status.slice(1)}
-                                  </label>
-                                ))}
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                                  {["present", "absent", "late"].map(status => (
+                                    <label key={status} style={{ fontSize: "13px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                                      <input type="radio" name={`att-${s.id}`} value={status}
+                                        checked={rec?.status === status}
+                                        onChange={() => handleAttendanceChange(s.id, status)}
+                                        style={{ marginRight: "4px" }} />
+                                      {status.charAt(0).toUpperCase() + status.slice(1)}
+                                    </label>
+                                  ))}
+                                </div>
                               </td>
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
+                    </div>
                     {attendanceSummary.length > 0 && (
                       <>
                         <h4 style={{ marginTop: "30px", color: "#042954" }}>Overall Attendance Summary</h4>
+                        <div className="uf-table-wrap">
                         <table style={tableStyle}>
                           <thead><tr style={theadRow}>
                             <th style={th}>Name</th><th style={th}>Roll No</th>
@@ -571,6 +511,7 @@ function TeacherDashboard() {
                             ))}
                           </tbody>
                         </table>
+                        </div>
                       </>
                     )}
                   </>}
@@ -602,9 +543,7 @@ function TeacherDashboard() {
             ]} />
           )}
 
-        </div>
-      </div>
-    </div>
+    </DashboardLayout>
   );
 }
 

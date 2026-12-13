@@ -1,5 +1,6 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import api from "../services/api";
+import DashboardLayout from "../components/DashboardLayout";
 
 function BarChart({ data, color }) {
   if (!data || data.length === 0) return <p style={{ color:"#999", textAlign:"center", padding:"20px" }}>No data yet.</p>;
@@ -219,35 +220,25 @@ function AdminDashboard() {
   ];
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", fontFamily: "Arial", backgroundColor: "#f4f7f6" }}>
-      <div style={{ width: "260px", backgroundColor: "#042954", color: "white", flexShrink: 0 }}>
-        <div style={{ padding: "20px", backgroundColor: "#ffc107", color: "#042954", fontWeight: "bold", textAlign: "center", fontSize: "20px" }}>
-          UniFlow ADMIN
-        </div>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {sidebarItems.map(item => (
-            <li key={item.key} onClick={() => setActiveTab(item.key)} style={{
-              padding: "15px 20px", cursor: "pointer", borderBottom: "1px solid #1a3a5a",
-              display: "flex", alignItems: "center", gap: "10px", fontSize: "14px",
-              backgroundColor: activeTab === item.key ? "#001f3f" : "transparent",
-              color: activeTab === item.key ? "#ffc107" : "white",
-              fontWeight: activeTab === item.key ? "bold" : "normal"
-            }}>{item.icon} {item.label}</li>
-          ))}
-        </ul>
-      </div>
-
-      <div style={{ flex: 1, overflow: "auto" }}>
-        <div style={{ height: "60px", backgroundColor: "white", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 30px", boxShadow: "0 2px 5px rgba(0,0,0,0.1)" }}>
-          <h3 style={{ color: "#042954", margin: 0 }}>Admin Control Center</h3>
-          <div style={{ fontWeight: "bold" }}>👤 {user.full_name || "Administrator"}</div>
-        </div>
-        <div style={{ padding: "30px" }}>
+    <DashboardLayout
+      brand="UniFlow ADMIN"
+      brandBg="#ffc107"
+      brandColor="#042954"
+      sidebarWidth="260px"
+      itemBorderColor="#1a3a5a"
+      itemPadding="15px 20px"
+      backgroundColor="#f4f7f6"
+      sidebarItems={sidebarItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      topbarLeft={<h3 style={{ color: "#042954", margin: 0 }}>Admin Control Center</h3>}
+      topbarRight={<div style={{ fontWeight: "bold" }}>👤 {user.full_name || "Administrator"}</div>}
+    >
 
           {/* ── DASHBOARD ── */}
           {activeTab === "dashboard" && (
             <>
-              <div style={{ display: "flex", gap: "16px", marginBottom: "25px", flexWrap: "wrap" }}>
+              <div className="uf-stats-row">
                 {[
                   { label: "Departments", value: stats.departments, color: "#ff9800" },
                   { label: "Students", value: stats.students, color: "#2196f3" },
@@ -255,14 +246,14 @@ function AdminDashboard() {
                   { label: "Courses", value: stats.courses, color: "#4caf50" },
                   { label: "Pending Fees ($)", value: Number(stats.invoices || 0).toFixed(0), color: "#673ab7" },
                 ].map(c => (
-                  <div key={c.label} style={{ flex: 1, minWidth: "130px", backgroundColor: c.color, color: "white", padding: "20px", borderRadius: "8px", textAlign: "right" }}>
+                  <div key={c.label} style={{ backgroundColor: c.color, color: "white", padding: "20px", borderRadius: "8px", textAlign: "right" }}>
                     <h2 style={{ margin: 0, fontSize: "28px" }}>{c.value}</h2>
                     <p style={{ margin: "4px 0 0", fontSize: "13px" }}>{c.label}</p>
                   </div>
                 ))}
               </div>
 
-              <div style={{ display: "flex", gap: "20px", marginBottom: "25px" }}>
+              <div className="uf-row">
                 <div style={whiteBox}>
                   <h4 style={boxHeader}>Students per Department</h4>
                   <BarChart data={stats.deptChart} color="#2196f3" />
@@ -273,7 +264,7 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "20px", marginBottom: "25px" }}>
+              <div className="uf-row">
                 <div style={whiteBox}>
                   <h4 style={boxHeader}>Students by Gender</h4>
                   <BarChart data={stats.genderChart} color="#e91e63" />
@@ -292,10 +283,10 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "20px" }}>
+              <div className="uf-row">
                 <div style={whiteBox}>
                   <h4 style={boxHeader}>Quick Operations</h4>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px" }}>
+                  <div className="uf-grid-3">
                     {[["Departments","departments"],["Add Student","students"],["Teachers","teachers"],
                       ["Courses","courses"],["Financials","financial"],["Notices","notices"]].map(([label, tab]) => (
                       <button key={tab} onClick={() => setActiveTab(tab)} style={opBtn}>{label}</button>
@@ -321,12 +312,12 @@ function AdminDashboard() {
           {activeTab === "departments" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>🏛️ Department Management</h3>
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+              <div className="uf-form-row">
                 <input style={inputStyle} placeholder="Department Name *" value={newDept.name} onChange={e => setNewDept({...newDept, name: e.target.value})} />
                 <input style={{...inputStyle, maxWidth:"120px"}} placeholder="Code * e.g. CS" value={newDept.code} onChange={e => setNewDept({...newDept, code: e.target.value})} />
                 <button style={addBtn} onClick={handleAddDept}>+ Add Department</button>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "15px" }}>
+              <div className="uf-auto-grid-sm">
                 {departments.length === 0
                   ? <p style={{ color: "#999" }}>No departments yet.</p>
                   : departments.map(d => (
@@ -347,10 +338,10 @@ function AdminDashboard() {
 
               {/* Edit Modal */}
               {editStudent && (
-                <div style={{ position:"fixed", inset:0, backgroundColor:"rgba(0,0,0,0.5)", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                  <div style={{ backgroundColor:"white", borderRadius:"10px", padding:"28px", width:"520px", maxHeight:"90vh", overflowY:"auto", boxShadow:"0 10px 40px rgba(0,0,0,0.2)" }}>
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal">
                     <h3 style={{ margin:"0 0 20px", color:"#042954" }}>✏️ Edit Student — {editStudent.full_name}</h3>
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px" }}>
+                    <div className="uf-grid-2">
                       <div><label style={labelSm}>Full Name</label><input style={inputStyle} value={editStudent.full_name||""} onChange={e=>setEditStudent({...editStudent,full_name:e.target.value})} /></div>
                       <div><label style={labelSm}>Roll Number</label><input style={inputStyle} value={editStudent.roll_number||""} onChange={e=>setEditStudent({...editStudent,roll_number:e.target.value})} /></div>
                       <div><label style={labelSm}>Student ID No</label><input style={inputStyle} value={editStudent.student_id_no||""} onChange={e=>setEditStudent({...editStudent,student_id_no:e.target.value})} /></div>
@@ -387,7 +378,7 @@ function AdminDashboard() {
               )}
 
               {/* Add form */}
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap", padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
+              <div className="uf-form-row" style={{ padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
                 <input style={inputStyle} placeholder="Full Name *" value={newStudent.name} onChange={e => setNewStudent({...newStudent, name: e.target.value})} />
                 <input style={inputStyle} placeholder="Roll Number *" value={newStudent.roll} onChange={e => setNewStudent({...newStudent, roll: e.target.value})} />
                 <input style={inputStyle} placeholder="Student ID No (e.g. STU-001)" value={newStudent.student_id_no} onChange={e => setNewStudent({...newStudent, student_id_no: e.target.value})} />
@@ -412,7 +403,7 @@ function AdminDashboard() {
                 <button style={addBtn} onClick={handleAddStudent}>+ Add Student</button>
               </div>
 
-              <div style={{ display: "flex", gap: "12px", marginBottom: "20px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "12px", marginBottom: "20px", alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ fontSize: "13px", color: "#666" }}>Filter:</span>
                 <select style={selectSm} value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
                   <option value="all">All Departments</option>
@@ -437,6 +428,7 @@ function AdminDashboard() {
                             <span style={{ backgroundColor: "#042954", color: "white", padding: "3px 10px", borderRadius: "12px", fontSize: "12px" }}>Section {sec}</span>
                             <span style={{ fontSize: "12px", color: "#888" }}>{students.length} student(s)</span>
                           </div>
+                          <div className="uf-table-wrap">
                           <table style={tableStyle}>
                             <thead><tr style={theadRow}>
                               <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
@@ -456,7 +448,7 @@ function AdminDashboard() {
                                     )}
                                   </td>
                                   <td style={td}>{s.email || "—"}</td>
-                                  <td style={td}>
+                                  <td style={{ ...td, whiteSpace: "nowrap" }}>
                                     <button onClick={() => setEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
                                     <button onClick={() => handleDeleteStudent(s.id)} style={delBtn}>Delete</button>
                                   </td>
@@ -464,6 +456,7 @@ function AdminDashboard() {
                               ))}
                             </tbody>
                           </table>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -472,6 +465,7 @@ function AdminDashboard() {
                 filteredStudents.length === 0
                   ? <p style={emptyTd}>No students match the filter.</p>
                   : (
+                    <div className="uf-table-wrap">
                     <table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
@@ -490,7 +484,7 @@ function AdminDashboard() {
                                 </span>
                               )}
                             </td>
-                            <td style={td}>
+                            <td style={{ ...td, whiteSpace: "nowrap" }}>
                               <button onClick={() => setEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
                               <button onClick={() => handleDeleteStudent(s.id)} style={delBtn}>Delete</button>
                             </td>
@@ -498,6 +492,7 @@ function AdminDashboard() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )
               )}
             </div>
@@ -507,7 +502,7 @@ function AdminDashboard() {
           {activeTab === "teachers" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>👨‍🏫 Teacher Management</h3>
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+              <div className="uf-form-row">
                 <input style={inputStyle} placeholder="Username *" value={newTeacher.username} onChange={e => setNewTeacher({...newTeacher, username: e.target.value})} />
                 <input style={inputStyle} placeholder="Full Name *" value={newTeacher.full_name} onChange={e => setNewTeacher({...newTeacher, full_name: e.target.value})} />
                 <input style={inputStyle} placeholder="Teacher ID No (e.g. TCH-001)" value={newTeacher.teacher_id_no} onChange={e => setNewTeacher({...newTeacher, teacher_id_no: e.target.value})} />
@@ -520,6 +515,7 @@ function AdminDashboard() {
                 </select>
                 <button style={addBtn} onClick={handleAddTeacher}>+ Add Teacher</button>
               </div>
+              <div className="uf-table-wrap">
               <table style={tableStyle}>
                 <thead><tr style={theadRow}>
                   <th style={th}>#</th><th style={th}>Name</th><th style={th}>Username</th>
@@ -538,6 +534,7 @@ function AdminDashboard() {
                     ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -545,7 +542,7 @@ function AdminDashboard() {
           {activeTab === "courses" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>📚 Course Management</h3>
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+              <div className="uf-form-row">
                 <input style={inputStyle} placeholder="Course Name *" value={newCourse.course_name} onChange={e => setNewCourse({...newCourse, course_name: e.target.value})} />
                 <input style={inputStyle} placeholder="Course Code *" value={newCourse.course_code} onChange={e => setNewCourse({...newCourse, course_code: e.target.value})} />
                 <input style={{...inputStyle, maxWidth:"80px"}} placeholder="Credits" type="number" value={newCourse.credits} onChange={e => setNewCourse({...newCourse, credits: e.target.value})} />
@@ -568,6 +565,7 @@ function AdminDashboard() {
                 </select>
                 <button style={addBtn} onClick={handleAddCourse}>+ Add Course</button>
               </div>
+              <div className="uf-table-wrap">
               <table style={tableStyle}>
                 <thead><tr style={theadRow}>
                   <th style={th}>#</th><th style={th}>Course</th><th style={th}>Code</th>
@@ -589,13 +587,14 @@ function AdminDashboard() {
                     ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
           {/* ── GRADES ── */}
           {activeTab === "grades" && (
             <div style={whiteBox}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <div className="uf-flex-between" style={{ marginBottom: "16px" }}>
                 <h3 style={{ ...boxHeader, margin: 0, border: 0, padding: 0 }}>💯 Global Grade Report</h3>
                 {gradeList.length > 0 && (
                   <button onClick={() => {
@@ -676,7 +675,8 @@ function AdminDashboard() {
                             🖨️ Print
                           </button>
                         </div>
-                        <table style={{ ...tableStyle, borderRadius: "0 0 6px 6px", overflow: "hidden" }}>
+                        <div className="uf-table-wrap">
+                        <table style={{ ...tableStyle, borderRadius: "0 0 6px 6px" }}>
                           <thead><tr style={theadRow}>
                             <th style={th}>#</th>
                             <th style={th}>Student</th>
@@ -708,6 +708,7 @@ function AdminDashboard() {
                             ))}
                           </tbody>
                         </table>
+                        </div>
                       </div>
                     ));
                   })()}
@@ -718,7 +719,7 @@ function AdminDashboard() {
           {activeTab === "financial" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>💰 Financial Records</h3>
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+              <div className="uf-form-row">
                 <select style={inputStyle} value={newFinancial.student_id} onChange={e => setNewFinancial({...newFinancial, student_id: e.target.value})}>
                   <option value="">Select Student *</option>
                   {studentList.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>)}
@@ -737,6 +738,7 @@ function AdminDashboard() {
                 </select>
                 <button style={addBtn} onClick={handleAddFinancial}>+ Add Record</button>
               </div>
+              <div className="uf-table-wrap">
               <table style={tableStyle}>
                 <thead><tr style={theadRow}>
                   <th style={th}>Student</th><th style={th}>Roll No</th><th style={th}>Amount</th>
@@ -793,6 +795,7 @@ function AdminDashboard() {
                     ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -803,7 +806,7 @@ function AdminDashboard() {
                 <h3 style={boxHeader}>✅ Paid Students</h3>
                 {paymentStatus.paid.length === 0
                   ? <p style={{ color: "#999", textAlign: "center" }}>No paid records yet.</p>
-                  : <table style={tableStyle}>
+                  : <div className="uf-table-wrap"><table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>Student ID</th><th style={th}>Name</th><th style={th}>Roll No</th>
                         <th style={th}>Department</th><th style={th}>Amount</th><th style={th}>Sem/Year</th><th style={th}>Date</th>
@@ -821,13 +824,13 @@ function AdminDashboard() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>}
+                    </table></div>}
               </div>
               <div style={whiteBox}>
                 <h3 style={boxHeader}>⏳ Unpaid Students</h3>
                 {paymentStatus.unpaid.length === 0
                   ? <p style={{ color: "#999", textAlign: "center" }}>All students have paid!</p>
-                  : <table style={tableStyle}>
+                  : <div className="uf-table-wrap"><table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>Student ID</th><th style={th}>Name</th><th style={th}>Roll No</th>
                         <th style={th}>Department</th><th style={th}>Amount</th><th style={th}>Sem/Year</th><th style={th}>Due Date</th>
@@ -845,7 +848,7 @@ function AdminDashboard() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>}
+                    </table></div>}
               </div>
             </div>
           )}
@@ -854,7 +857,7 @@ function AdminDashboard() {
           {activeTab === "notices" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>📢 Notice Board</h3>
-              <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap", padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
+              <div className="uf-form-row" style={{ padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
                 <input style={{...inputStyle, flex:2}} placeholder="Notice Title *" value={newNotice.title} onChange={e => setNewNotice({...newNotice, title: e.target.value})} />
                 <input style={{...inputStyle, flex:3}} placeholder="Content *" value={newNotice.content} onChange={e => setNewNotice({...newNotice, content: e.target.value})} />
                 <select style={{...inputStyle, flex:1}} value={newNotice.audience} onChange={e => setNewNotice({...newNotice, audience: e.target.value})}>
@@ -864,7 +867,7 @@ function AdminDashboard() {
                 </select>
                 <button style={addBtn} onClick={handlePostNotice}>+ Post</button>
               </div>
-              <div style={{ display: "flex", gap: "8px", marginBottom: "20px" }}>
+              <div style={{ display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap" }}>
                 {[["all","All"],["student","Students"],["teacher","Teachers"]].map(([val, label]) => (
                   <button key={val} onClick={() => setNoticeAudienceFilter(val)} style={{
                     padding: "7px 18px", border: "none", borderRadius: "20px", cursor: "pointer", fontSize: "13px",
@@ -876,9 +879,9 @@ function AdminDashboard() {
               {filteredNotices.length === 0
                 ? <p style={{ color: "#999", textAlign: "center" }}>No notices for this audience.</p>
                 : filteredNotices.map(n => (
-                  <div key={n.id} style={{ padding: "15px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px", marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
+                  <div key={n.id} className="uf-flex-between" style={{ padding: "15px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px", marginBottom: "12px", alignItems: "flex-start" }}>
+                    <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px", flexWrap: "wrap" }}>
                         <span style={{ fontWeight: "bold", color: "#042954" }}>{n.title}</span>
                         <span style={{ padding: "2px 8px", borderRadius: "10px", fontSize: "11px",
                           backgroundColor: n.audience==="student"?"#e3f2fd":n.audience==="teacher"?"#f3e5f5":"#e8f5e9",
@@ -905,13 +908,12 @@ function AdminDashboard() {
               {systemSettings.length === 0
                 ? <p style={{ color: "#999", textAlign: "center" }}>No settings found. Make sure you ran the system_settings SQL.</p>
                 : systemSettings.map(s => (
-                  <div key={s.setting_key} style={{
-                    display: "flex", justifyContent: "space-between", alignItems: "center",
+                  <div key={s.setting_key} className="uf-flex-between" style={{
                     padding: "16px 20px", marginBottom: "10px", backgroundColor: "#f8faff",
                     border: "1px solid #e1e8f0", borderRadius: "8px",
                     borderLeft: `4px solid ${s.setting_value ? "#4caf50" : "#e53935"}`
                   }}>
-                    <div>
+                    <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                       <div style={{ fontWeight: "bold", color: "#042954", fontSize: "15px" }}>{s.label}</div>
                       <div style={{ fontSize: "12px", color: "#888", marginTop: "3px" }}>{s.description}</div>
                     </div>
@@ -960,14 +962,14 @@ function AdminDashboard() {
                 <h3 style={boxHeader}>👨‍🏫 Teacher ID Cards</h3>
                 {teacherList.length === 0
                   ? <p style={{ color: "#999", textAlign: "center" }}>No teachers found.</p>
-                  : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "20px" }}>
+                  : <div className="uf-id-grid">
                       {teacherList.map(t => {
                         const photo = localStorage.getItem(`profile_photo_${t.id}`);
                         return (
                           <div key={t.id}>
                             {/* ID CARD */}
-                            <div className="id-card-print" style={{
-                              width: "340px", borderRadius: "12px", overflow: "hidden",
+                            <div className="id-card-print uf-id-card" style={{
+                              borderRadius: "12px", overflow: "hidden",
                               boxShadow: "0 4px 16px rgba(0,0,0,0.15)", fontFamily: "Arial",
                               border: "1px solid #ddd"
                             }}>
@@ -1042,7 +1044,7 @@ function AdminDashboard() {
                                 <script>window.onload=()=>{window.print();}</script>
                               </body></html>`);
                               w.document.close();
-                            }} style={{ marginTop: "8px", width: "340px", padding: "8px", backgroundColor: "#673ab7", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>
+                            }} className="uf-id-print-btn" style={{ marginTop: "8px", padding: "8px", backgroundColor: "#673ab7", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>
                               🖨️ Print ID Card
                             </button>
                           </div>
@@ -1056,14 +1058,14 @@ function AdminDashboard() {
                 <h3 style={boxHeader}>👥 Student ID Cards</h3>
                 {studentList.length === 0
                   ? <p style={{ color: "#999", textAlign: "center" }}>No students found.</p>
-                  : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "20px" }}>
+                  : <div className="uf-id-grid">
                       {studentList.map(s => {
                         const photo = localStorage.getItem(`profile_photo_${s.id}`);
                         return (
                           <div key={s.id}>
                             {/* ID CARD */}
-                            <div style={{
-                              width: "340px", borderRadius: "12px", overflow: "hidden",
+                            <div className="uf-id-card" style={{
+                              borderRadius: "12px", overflow: "hidden",
                               boxShadow: "0 4px 16px rgba(0,0,0,0.15)", fontFamily: "Arial",
                               border: "1px solid #ddd"
                             }}>
@@ -1136,7 +1138,7 @@ function AdminDashboard() {
                                 <script>window.onload=()=>{window.print();}</script>
                               </body></html>`);
                               w.document.close();
-                            }} style={{ marginTop: "8px", width: "340px", padding: "8px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>
+                            }} className="uf-id-print-btn" style={{ marginTop: "8px", padding: "8px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>
                               🖨️ Print ID Card
                             </button>
                           </div>
@@ -1209,7 +1211,7 @@ function AdminDashboard() {
                       return (
                         <div key={teacher} style={{ marginBottom: "28px", border: "1px solid #e1e8f0", borderRadius: "10px", overflow: "hidden" }}>
                           {/* Teacher summary header */}
-                          <div style={{ backgroundColor: "#673ab7", padding: "14px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div className="uf-flex-between" style={{ backgroundColor: "#673ab7", padding: "14px 20px" }}>
                             <div style={{ color: "white", fontWeight: "bold", fontSize: "16px" }}>👨‍🏫 {teacher}</div>
                             <div style={{ color: "#e1bee7", fontSize: "13px" }}>{evals.length} evaluation(s)</div>
                           </div>
@@ -1230,6 +1232,7 @@ function AdminDashboard() {
                             ))}
                           </div>
                           {/* Individual evaluations */}
+                          <div className="uf-table-wrap">
                           <table style={tableStyle}>
                             <thead><tr style={theadRow}>
                               <th style={th}>Student</th><th style={th}>Course</th>
@@ -1253,6 +1256,7 @@ function AdminDashboard() {
                               ))}
                             </tbody>
                           </table>
+                          </div>
                         </div>
                       );
                     });
@@ -1260,13 +1264,11 @@ function AdminDashboard() {
             </div>
           )}
 
-        </div>
-      </div>
-    </div>
+    </DashboardLayout>
   );
 }
 
-const whiteBox = { backgroundColor: "white", padding: "20px", borderRadius: "8px", boxShadow: "0 2px 5px rgba(0,0,0,0.05)", marginBottom: "20px", flex: 1 };
+const whiteBox = { backgroundColor: "white", padding: "20px", borderRadius: "8px", boxShadow: "0 2px 5px rgba(0,0,0,0.05)", marginBottom: "20px", flex: 1, minWidth: 0 };
 const boxHeader = { marginTop: 0, marginBottom: "15px", borderBottom: "1px solid #eee", paddingBottom: "10px" };
 const opBtn = { padding: "10px", backgroundColor: "#4caf50", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px" };
 const addBtn = { padding: "10px 20px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", whiteSpace: "nowrap" };

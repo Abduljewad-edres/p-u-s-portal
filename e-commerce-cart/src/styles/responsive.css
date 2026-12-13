@@ -1,0 +1,451 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+  background-color: #f4f7f6;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+  max-width: 100%;
+}
+
+/* ── Top Navbar ── */
+.uf-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 30px;
+  background-color: #1a237e;
+  color: white;
+  flex-wrap: wrap;
+}
+
+.uf-navbar-brand {
+  margin: 0;
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+.uf-navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ── Login / Register ── */
+.uf-login-page {
+  min-height: calc(100vh - 64px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background-color: #f4f7f6;
+}
+
+.uf-login-card {
+  width: 100%;
+  max-width: 400px;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.uf-login-body {
+  padding: 25px;
+}
+
+/* ── Dashboard Shell & Sidebar Drawer ── */
+.uf-shell {
+  display: flex;
+  min-height: 100vh;
+  position: relative;
+}
+
+.uf-sidebar {
+  width: var(--uf-sidebar-width, 240px);
+  background-color: #042954;
+  color: white;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.uf-sidebar-header {
+  padding: 20px 16px;
+  font-weight: bold;
+  text-align: center;
+  font-size: 20px;
+  position: relative;
+}
+
+.uf-sidebar-close {
+  display: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+  border: none;
+  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+.uf-sidebar-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex: 1;
+}
+
+.uf-backdrop {
+  display: none;
+}
+
+.uf-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.uf-topbar {
+  min-height: 60px;
+  background-color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 30px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+  flex-wrap: wrap;
+}
+
+.uf-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.uf-menu-btn {
+  display: none;
+  background-color: #042954;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 11px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.uf-content {
+  padding: 30px;
+  min-width: 0;
+}
+
+/* ── Responsive Rows, Grids, Forms, Tables, Modals ── */
+.uf-stats-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.uf-stats-row > * {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.uf-row {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.uf-row > * {
+  min-width: 260px;
+}
+
+.uf-flex-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.uf-form-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.uf-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.uf-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.uf-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 15px;
+}
+
+.uf-auto-grid-sm {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+
+.uf-id-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 20px;
+}
+
+.uf-id-card,
+.uf-id-print-btn {
+  width: 100%;
+  max-width: 340px;
+}
+
+.uf-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.uf-table-wrap > table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.uf-assignment-row {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: #f8faff;
+}
+
+.uf-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.uf-modal {
+  background-color: white;
+  border-radius: 10px;
+  padding: 24px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.uf-modal--sm {
+  max-width: 420px;
+}
+
+.uf-profile-layout {
+  display: flex;
+  gap: 30px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.uf-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.uf-calendar-popover {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  z-index: 999;
+  background-color: white;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  padding: 16px;
+  width: min(280px, calc(100vw - 32px));
+}
+
+/* ── Tablet & Mobile Drawer Breakpoint (<= 900px) ── */
+@media (max-width: 900px) {
+  .uf-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(270px, 82vw);
+    z-index: 1100;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
+  }
+
+  .uf-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .uf-sidebar-close {
+    display: inline-flex;
+  }
+
+  .uf-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.45);
+    z-index: 1090;
+  }
+
+  .uf-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .uf-topbar {
+    padding: 12px 16px;
+  }
+
+  .uf-content {
+    padding: 18px 16px;
+  }
+
+  .uf-assignment-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ── Small Phones Breakpoint (<= 640px) ── */
+@media (max-width: 640px) {
+  .uf-navbar {
+    padding: 12px 16px;
+  }
+
+  .uf-navbar-brand {
+    font-size: 19px;
+  }
+
+  .uf-login-body {
+    padding: 18px;
+  }
+
+  .uf-content {
+    padding: 14px 12px;
+  }
+
+  .uf-row {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .uf-row > * {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .uf-stats-row > * {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .uf-grid-2,
+  .uf-profile-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .uf-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .uf-form-row > input,
+  .uf-form-row > select,
+  .uf-form-row > button,
+  .uf-form-row > label {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .uf-assignment-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .uf-profile-layout {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .uf-profile-fields {
+    width: 100%;
+  }
+
+  .uf-modal {
+    padding: 18px;
+  }
+
+  .uf-calendar-popover {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .uf-stats-row > * {
+    flex: 1 1 100%;
+  }
+
+  .uf-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}

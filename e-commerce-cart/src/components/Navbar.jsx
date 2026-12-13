@@ -5,17 +5,10 @@ function Navbar() {
   const navigate = useNavigate();
 
   return (
-    <nav style={{ 
-      display: 'flex', 
-      justifyContent: 'space-between', 
-      padding: '15px 30px', 
-      backgroundColor: '#1a237e', 
-      color: 'white',
-      alignItems: 'center'
-    }}>
-      <h2 style={{ margin: 0 }}>UniFlow 🏛️</h2>
-      <div>
-        <Link to="/" style={{ color: 'white', marginRight: '20px', textDecoration: 'none' }}>Home</Link>
+    <nav className="uf-navbar">
+      <h2 className="uf-navbar-brand">UniFlow 🏛️</h2>
+      <div className="uf-navbar-actions">
+        <Link to="/" style={{ color: 'white', textDecoration: 'none' }}>Home</Link>
         <button 
           onClick={() => navigate("/")}
           style={{ backgroundColor: '#ff1744', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}
