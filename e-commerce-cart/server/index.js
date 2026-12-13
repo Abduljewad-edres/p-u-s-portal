@@ -51,6 +51,7 @@ const UserSchema = new mongoose.Schema({
   semester:      { type: Number, default: 1 },
   student_id_no: { type: String, default: null },
   teacher_id_no: { type: String, default: null },
+  profile_photo: { type: String, default: null },
   // Tracks if a semester transition fee is pending approval before enrolling in the new semester
   semester_transition_pending: { type: Boolean, default: false },
   created_at:    { type: Date, default: Date.now }
@@ -253,6 +254,7 @@ app.post('/login', async (req, res) => {
     user.department_name = u.department_id?.name || null;
     user.department_id   = u.department_id?._id?.toString() || null;
     user.semester_transition_pending = u.semester_transition_pending || false;
+    user.profile_photo = u.profile_photo || null;
     delete user._id;
     res.json({ success: true, user });
   } catch (err) { res.status(500).json({ success: false, error: err.message }); }
@@ -359,6 +361,7 @@ app.get('/admin/students', async (_req, res) => {
       department_name: u.department_id?.name || null,
       department_id: u.department_id?._id?.toString() || null,
       semester_transition_pending: u.semester_transition_pending || false,
+      profile_photo: u.profile_photo || null,
     })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -442,6 +445,7 @@ app.get('/admin/teachers', async (_req, res) => {
       email: u.email, contact_no: u.contact_no, created_at: u.created_at,
       department_name: u.department_id?.name || null,
       teacher_id_no: u.teacher_id_no || null,
+      profile_photo: u.profile_photo || null,
     })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -824,8 +828,31 @@ app.get('/student/profile/:id', async (req, res) => {
     user.department_name = u.department_id?.name || null;
     user.department_id   = u.department_id?._id?.toString() || null;
     user.semester_transition_pending = u.semester_transition_pending || false;
+    user.profile_photo = u.profile_photo || null;
     delete user._id;
     res.json(user);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Get or update user profile photo (used by student/teacher Profile tab & admin User Profiles)
+app.get('/users/:id/profile-photo', async (req, res) => {
+  try {
+    const u = await User.findById(req.params.id).select('profile_photo');
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    res.json({ profile_photo: u.profile_photo || null });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/users/:id/profile-photo', async (req, res) => {
+  const { profile_photo } = req.body;
+  try {
+    const u = await User.findByIdAndUpdate(
+      req.params.id,
+      { profile_photo: profile_photo || null },
+      { new: true }
+    ).select('profile_photo');
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    res.json({ message: 'Profile photo updated.', profile_photo: u.profile_photo || null });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

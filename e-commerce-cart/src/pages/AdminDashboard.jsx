@@ -959,12 +959,20 @@ function AdminDashboard() {
 
               {/* TEACHER ID CARDS */}
               <div style={whiteBox}>
-                <h3 style={boxHeader}>👨‍🏫 Teacher ID Cards</h3>
+                <div className="uf-flex-between" style={{ marginBottom: "15px", borderBottom: "1px solid #eee", paddingBottom: "10px" }}>
+                  <h3 style={{ margin: 0 }}>👨‍🏫 Teacher ID Cards</h3>
+                  <button
+                    onClick={() => { fetchTeachers(); fetchStudents(); }}
+                    style={{ padding: "6px 14px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }}
+                  >
+                    🔄 Refresh Photos
+                  </button>
+                </div>
                 {teacherList.length === 0
                   ? <p style={{ color: "#999", textAlign: "center" }}>No teachers found.</p>
                   : <div className="uf-id-grid">
                       {teacherList.map(t => {
-                        const photo = localStorage.getItem(`profile_photo_${t.id}`);
+                        const photo = t.profile_photo || localStorage.getItem(`profile_photo_${t.id}`);
                         return (
                           <div key={t.id}>
                             {/* ID CARD */}
@@ -1060,7 +1068,7 @@ function AdminDashboard() {
                   ? <p style={{ color: "#999", textAlign: "center" }}>No students found.</p>
                   : <div className="uf-id-grid">
                       {studentList.map(s => {
-                        const photo = localStorage.getItem(`profile_photo_${s.id}`);
+                        const photo = s.profile_photo || localStorage.getItem(`profile_photo_${s.id}`);
                         return (
                           <div key={s.id}>
                             {/* ID CARD */}

@@ -1,23 +1,107 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import api from "../services/api";
+
+function compressProfileImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file."));
+    reader.onload = (ev) => {
+      const rawDataUrl = ev.target.result;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 400;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(rawDataUrl);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        } catch {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateStoredUserPhoto(photo) {
+  try {
+    const stored = JSON.parse(localStorage.getItem("user") || "null");
+    if (stored) {
+      stored.profile_photo = photo;
+      localStorage.setItem("user", JSON.stringify(stored));
+    }
+  } catch { /* ignore storage errors */ }
+}
 
 function ProfileTab({ user, role, fields }) {
   const storageKey = `profile_photo_${user?.id || role}`;
-  const [photo, setPhoto] = useState(() => localStorage.getItem(storageKey) || null);
+  const [photo, setPhoto] = useState(() => user?.profile_photo || localStorage.getItem(storageKey) || null);
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
 
-  const handlePhoto = (e) => {
+  useEffect(() => {
+    if (!user?.id) return;
+    api.get(`/users/${user.id}/profile-photo`)
+      .then((res) => {
+        const serverPhoto = res.data?.profile_photo || null;
+        if (serverPhoto) {
+          setPhoto(serverPhoto);
+          localStorage.setItem(storageKey, serverPhoto);
+          updateStoredUserPhoto(serverPhoto);
+        } else {
+          setPhoto(null);
+          localStorage.removeItem(storageKey);
+          updateStoredUserPhoto(null);
+        }
+      })
+      .catch(() => {});
+  }, [user?.id, storageKey]);
+
+  const handlePhoto = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      localStorage.setItem(storageKey, ev.target.result);
-      setPhoto(ev.target.result);
-    };
-    reader.readAsDataURL(file);
+    setSaving(true);
+    setStatusMsg("");
+    try {
+      const dataUrl = await compressProfileImage(file);
+      if (user?.id) {
+        await api.put(`/users/${user.id}/profile-photo`, { profile_photo: dataUrl });
+      }
+      localStorage.setItem(storageKey, dataUrl);
+      updateStoredUserPhoto(dataUrl);
+      setPhoto(dataUrl);
+      setStatusMsg("Photo saved!");
+    } catch (err) {
+      setStatusMsg(err.response?.data?.error || "Failed to save photo.");
+    } finally {
+      setSaving(false);
+      e.target.value = "";
+    }
   };
 
-  const handleRemove = () => {
-    localStorage.removeItem(storageKey);
-    setPhoto(null);
+  const handleRemove = async () => {
+    setSaving(true);
+    setStatusMsg("");
+    try {
+      if (user?.id) {
+        await api.put(`/users/${user.id}/profile-photo`, { profile_photo: null });
+      }
+      localStorage.removeItem(storageKey);
+      updateStoredUserPhoto(null);
+      setPhoto(null);
+      setStatusMsg("Photo removed.");
+    } catch (err) {
+      setStatusMsg(err.response?.data?.error || "Failed to remove photo.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -32,14 +116,19 @@ function ProfileTab({ user, role, fields }) {
               ? <img src={photo} alt="Profile" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               : <span style={{ fontSize: "48px" }}>👤</span>}
           </div>
-          <label style={{ padding: "8px 16px", backgroundColor: "#042954", color: "white", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}>
-            {photo ? "Change Photo" : "Upload Photo"}
-            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
+          <label style={{ padding: "8px 16px", backgroundColor: saving ? "#607d8b" : "#042954", color: "white", borderRadius: "4px", cursor: saving ? "wait" : "pointer", fontSize: "13px" }}>
+            {saving ? "Saving..." : photo ? "Change Photo" : "Upload Photo"}
+            <input type="file" accept="image/*" onChange={handlePhoto} disabled={saving} style={{ display: "none" }} />
           </label>
           {photo && (
-            <button onClick={handleRemove} style={{ padding: "6px 14px", backgroundColor: "#e53935", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
+            <button onClick={handleRemove} disabled={saving} style={{ padding: "6px 14px", backgroundColor: "#e53935", color: "white", border: "none", borderRadius: "4px", cursor: saving ? "wait" : "pointer", fontSize: "12px" }}>
               Remove
             </button>
+          )}
+          {statusMsg && (
+            <span style={{ fontSize: "12px", color: statusMsg.includes("Failed") ? "#e53935" : "#2e7d32", fontWeight: "bold" }}>
+              {statusMsg}
+            </span>
           )}
         </div>
         <div className="uf-profile-fields">
