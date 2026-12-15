@@ -47,7 +47,11 @@ function AdminDashboard() {
   const [gradeList, setGradeList] = useState([]);
   const [selectedStudentGrades, setSelectedStudentGrades] = useState(null);
   const [financialList, setFinancialList] = useState([]);
-  const [newFinancial, setNewFinancial] = useState({ student_id: "", amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
+  const [newFinancial, setNewFinancial] = useState({ amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
+  const [finDept, setFinDept] = useState("");
+  const [finYearFilter, setFinYearFilter] = useState("all");
+  const [finSemFilter, setFinSemFilter] = useState("all");
+  const [selectedFinStudents, setSelectedFinStudents] = useState([]);
   const [notices, setNotices] = useState([]);
   const [newNotice, setNewNotice] = useState({ title: "", content: "", audience: "all" });
   const [noticeAudienceFilter, setNoticeAudienceFilter] = useState("all");
@@ -236,10 +240,18 @@ function AdminDashboard() {
     fetchCourses(); fetchStats();
   };
   const handleAddFinancial = async () => {
-    if (!newFinancial.student_id || !newFinancial.amount) return alert("Student and amount required");
-    await api.post("/admin/financial", newFinancial);
-    setNewFinancial({ student_id: "", amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
+    if (selectedFinStudents.length === 0 || !newFinancial.amount) {
+      return alert("Select at least one student and enter an amount.");
+    }
+    const res = await api.post("/admin/financial", {
+      ...newFinancial,
+      student_ids: selectedFinStudents,
+    }).catch(e => { alert(e.response?.data?.error || "Error"); return null; });
+    if (!res) return;
+    setNewFinancial({ amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
+    setSelectedFinStudents([]);
     fetchFinancial();
+    alert(`✅ Added ${res.data?.count || selectedFinStudents.length} financial record(s)!`);
   };
   const handleMarkPaid = async (id, msg) => {
     const res = await api.put(`/admin/financial/${id}`, { status: "paid", payment_message: msg || "Your payment has been confirmed. Thank you!" });
@@ -1287,27 +1299,225 @@ function AdminDashboard() {
           })()}
 
           {/* ── FINANCIAL ── */}
-          {activeTab === "financial" && (
+          {activeTab === "financial" && (() => {
+            const deptGroups = studentList.reduce((acc, s) => {
+              const deptName = s.department_name || "No Department";
+              if (!acc[deptName]) acc[deptName] = [];
+              acc[deptName].push(s);
+              return acc;
+            }, {});
+            const deptNames = Object.keys(deptGroups).sort((a, b) => a.localeCompare(b));
+            const activeDept = (finDept && deptGroups[finDept]) ? finDept : (deptNames[0] || "");
+            const activeDeptStudents = (deptGroups[activeDept] || []).filter(s => {
+              if (finYearFilter !== "all" && String(s.year_of_study || 1) !== finYearFilter) return false;
+              if (finSemFilter !== "all" && String(s.semester || 1) !== finSemFilter) return false;
+              return true;
+            });
+
+            const ysGroups = activeDeptStudents.reduce((acc, s) => {
+              const y = s.year_of_study || 1;
+              const sem = s.semester || 1;
+              const key = `${y}_${sem}`;
+              if (!acc[key]) acc[key] = { year: y, semester: sem, label: `Year ${y} — Semester ${sem}`, students: [] };
+              acc[key].students.push(s);
+              return acc;
+            }, {});
+            const sortedYsGroups = Object.values(ysGroups).sort((a, b) => (a.year - b.year) || (a.semester - b.semester));
+
+            const selectedSet = new Set(selectedFinStudents);
+            const toggleStudentId = (id) => {
+              setSelectedFinStudents(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+            };
+            const toggleGroupIds = (ids) => {
+              const allSelected = ids.length > 0 && ids.every(id => selectedSet.has(id));
+              if (allSelected) {
+                const removeSet = new Set(ids);
+                setSelectedFinStudents(prev => prev.filter(id => !removeSet.has(id)));
+              } else {
+                setSelectedFinStudents(prev => [...new Set([...prev, ...ids])]);
+              }
+            };
+            const activeDeptIds = activeDeptStudents.map(s => s.id);
+            const allInDeptSelected = activeDeptIds.length > 0 && activeDeptIds.every(id => selectedSet.has(id));
+
+            return (
             <div style={whiteBox}>
               <h3 style={boxHeader}>💰 Financial Records</h3>
-              <div className="uf-form-row">
-                <select style={inputStyle} value={newFinancial.student_id} onChange={e => setNewFinancial({...newFinancial, student_id: e.target.value})}>
-                  <option value="">Select Student *</option>
-                  {studentList.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number} — Y{s.year_of_study || 1}/S{s.semester || 1})</option>)}
-                </select>
-                <input style={inputStyle} placeholder="Amount *" type="number" value={newFinancial.amount} onChange={e => setNewFinancial({...newFinancial, amount: e.target.value})} />
-                <select style={inputStyle} value={newFinancial.type} onChange={e => setNewFinancial({...newFinancial, type: e.target.value})}>
-                  <option value="fee">Fee</option><option value="fine">Fine</option><option value="scholarship">Scholarship</option>
-                </select>
-                <input style={inputStyle} placeholder="Description" value={newFinancial.description} onChange={e => setNewFinancial({...newFinancial, description: e.target.value})} />
-                <input style={inputStyle} type="date" value={newFinancial.due_date} onChange={e => setNewFinancial({...newFinancial, due_date: e.target.value})} />
-                <select style={inputStyle} value={newFinancial.semester || ""} onChange={e => setNewFinancial({...newFinancial, semester: e.target.value})}>
-                  <option value="">Semester</option><option value="1">Semester 1</option><option value="2">Semester 2</option>
-                </select>
-                <select style={inputStyle} value={newFinancial.year_of_study || ""} onChange={e => setNewFinancial({...newFinancial, year_of_study: e.target.value})}>
-                  <option value="">Year</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option>
-                </select>
-                <button style={addBtn} onClick={handleAddFinancial}>+ Add Record</button>
+
+              <div style={{ padding: "16px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0", marginBottom: "20px" }}>
+                <div style={{ fontWeight: "bold", color: "#042954", fontSize: "14px", marginBottom: "10px" }}>
+                  1. Record Details
+                </div>
+                <div className="uf-form-row" style={{ marginBottom: "16px" }}>
+                  <input style={inputStyle} placeholder="Amount *" type="number" value={newFinancial.amount} onChange={e => setNewFinancial({...newFinancial, amount: e.target.value})} />
+                  <select style={inputStyle} value={newFinancial.type} onChange={e => setNewFinancial({...newFinancial, type: e.target.value})}>
+                    <option value="fee">Fee</option><option value="fine">Fine</option><option value="scholarship">Scholarship</option>
+                  </select>
+                  <input style={inputStyle} placeholder="Description" value={newFinancial.description} onChange={e => setNewFinancial({...newFinancial, description: e.target.value})} />
+                  <input style={inputStyle} type="date" value={newFinancial.due_date} onChange={e => setNewFinancial({...newFinancial, due_date: e.target.value})} />
+                  <select style={inputStyle} value={newFinancial.year_of_study || ""} onChange={e => setNewFinancial({...newFinancial, year_of_study: e.target.value})}>
+                    <option value="">Year</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option>
+                  </select>
+                  <select style={inputStyle} value={newFinancial.semester || ""} onChange={e => setNewFinancial({...newFinancial, semester: e.target.value})}>
+                    <option value="">Semester</option><option value="1">Semester 1</option><option value="2">Semester 2</option>
+                  </select>
+                </div>
+
+                <div className="uf-flex-between" style={{ marginBottom: "10px" }}>
+                  <div style={{ fontWeight: "bold", color: "#042954", fontSize: "14px" }}>
+                    2. Select Students by Department, Year & Semester
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "12px", fontWeight: "bold", color: selectedFinStudents.length > 0 ? "#2e7d32" : "#666", backgroundColor: selectedFinStudents.length > 0 ? "#e8f5e9" : "#eee", padding: "4px 10px", borderRadius: "12px" }}>
+                      {selectedFinStudents.length} student(s) selected
+                    </span>
+                    {selectedFinStudents.length > 0 && (
+                      <button type="button" onClick={() => setSelectedFinStudents([])} style={{ ...delBtn, padding: "4px 10px" }}>
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {deptNames.length === 0 ? (
+                  <p style={{ color: "#999", fontSize: "13px", margin: "8px 0" }}>No students registered yet.</p>
+                ) : (
+                  <>
+                    {/* Department selector buttons */}
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+                      {deptNames.map(dept => {
+                        const isActive = dept === activeDept;
+                        const deptCount = deptGroups[dept].length;
+                        const deptSelectedCount = deptGroups[dept].filter(s => selectedSet.has(s.id)).length;
+                        return (
+                          <button
+                            key={dept}
+                            type="button"
+                            onClick={() => { setFinDept(dept); setFinYearFilter("all"); setFinSemFilter("all"); }}
+                            style={{
+                              padding: "8px 14px",
+                              borderRadius: "6px",
+                              border: isActive ? "2px solid #042954" : "1px solid #cfd8dc",
+                              backgroundColor: isActive ? "#042954" : "white",
+                              color: isActive ? "#ffc107" : "#042954",
+                              fontWeight: "bold",
+                              fontSize: "13px",
+                              cursor: "pointer",
+                            }}
+                          >
+                            🏛️ {dept} ({deptCount}){deptSelectedCount > 0 ? ` · ${deptSelectedCount} ✓` : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Year & Semester filter + Select All inside chosen department */}
+                    <div className="uf-flex-between" style={{ marginBottom: "12px", padding: "10px 12px", backgroundColor: "white", borderRadius: "6px", border: "1px solid #dce5f2" }}>
+                      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "12px", color: "#555", fontWeight: "bold" }}>Filter {activeDept}:</span>
+                        <select style={selectSm} value={finYearFilter} onChange={e => setFinYearFilter(e.target.value)}>
+                          <option value="all">All Years</option>
+                          <option value="1">Year 1</option><option value="2">Year 2</option>
+                          <option value="3">Year 3</option><option value="4">Year 4</option>
+                        </select>
+                        <select style={selectSm} value={finSemFilter} onChange={e => setFinSemFilter(e.target.value)}>
+                          <option value="all">All Semesters</option>
+                          <option value="1">Semester 1</option><option value="2">Semester 2</option>
+                        </select>
+                      </div>
+                      {activeDeptIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupIds(activeDeptIds)}
+                          style={{
+                            padding: "6px 12px",
+                            backgroundColor: allInDeptSelected ? "#e53935" : "#1976d2",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "4px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                            fontWeight: "bold",
+                          }}
+                        >
+                          {allInDeptSelected ? `Deselect All (${activeDeptIds.length})` : `Select All in ${activeDept} (${activeDeptIds.length})`}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Students separated by Year & Semester */}
+                    {sortedYsGroups.length === 0 ? (
+                      <p style={{ color: "#999", fontSize: "13px", textAlign: "center", padding: "14px 0" }}>
+                        No students in {activeDept} match the selected Year/Semester filter.
+                      </p>
+                    ) : (
+                      sortedYsGroups.map(grp => {
+                        const grpIds = grp.students.map(s => s.id);
+                        const allGrpSelected = grpIds.every(id => selectedSet.has(id));
+                        return (
+                          <div key={grp.label} style={{ marginBottom: "12px", backgroundColor: "white", border: "1px solid #dce5f2", borderRadius: "6px", overflow: "hidden" }}>
+                            <div className="uf-flex-between" style={{ padding: "8px 12px", backgroundColor: "#e3f2fd" }}>
+                              <span style={{ fontWeight: "bold", color: "#042954", fontSize: "13px" }}>
+                                📅 {grp.label} ({grp.students.length} student{grp.students.length === 1 ? "" : "s"})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleGroupIds(grpIds)}
+                                style={{
+                                  padding: "4px 10px",
+                                  backgroundColor: allGrpSelected ? "#e53935" : "#042954",
+                                  color: "white",
+                                  border: "none",
+                                  borderRadius: "4px",
+                                  cursor: "pointer",
+                                  fontSize: "11px",
+                                  fontWeight: "bold",
+                                }}
+                              >
+                                {allGrpSelected ? "Deselect Group" : `Select All Y${grp.year}/S${grp.semester}`}
+                              </button>
+                            </div>
+                            <div className="uf-auto-grid-sm" style={{ padding: "10px 12px" }}>
+                              {grp.students.map(s => {
+                                const checked = selectedSet.has(s.id);
+                                return (
+                                  <label
+                                    key={s.id}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "8px",
+                                      padding: "8px 10px",
+                                      borderRadius: "6px",
+                                      border: checked ? "2px solid #042954" : "1px solid #e1e8f0",
+                                      backgroundColor: checked ? "#eef4ff" : "#fafafa",
+                                      cursor: "pointer",
+                                      fontSize: "13px",
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => toggleStudentId(s.id)}
+                                    />
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{ fontWeight: "bold", color: "#042954", wordBreak: "break-word" }}>{s.full_name}</div>
+                                      <div style={{ fontSize: "11px", color: "#666" }}>Roll: {s.roll_number || "—"} | ID: {s.student_id_no || "—"}</div>
+                                    </div>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </>
+                )}
+
+                <button style={{ ...addBtn, marginTop: "6px" }} onClick={handleAddFinancial}>
+                  + Add Record{selectedFinStudents.length > 1 ? `s (${selectedFinStudents.length} Students)` : ""}
+                </button>
               </div>
               <div className="uf-table-wrap">
               <table style={tableStyle}>
@@ -1368,7 +1578,8 @@ function AdminDashboard() {
               </table>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* ── PAYMENT STATUS ── */}
           {activeTab === "payments" && (

@@ -804,10 +804,26 @@ app.get('/admin/financial', async (_req, res) => {
 });
 
 app.post('/admin/financial', async (req, res) => {
-  const { student_id, amount, type, description, status, due_date, semester, year_of_study } = req.body;
+  const { student_id, student_ids, amount, type, description, status, due_date, semester, year_of_study } = req.body;
+  const targetIds = (Array.isArray(student_ids) && student_ids.length > 0)
+    ? [...new Set(student_ids)]
+    : (student_id ? [student_id] : []);
+  if (targetIds.length === 0 || amount === undefined || amount === '') {
+    return res.status(400).json({ error: 'At least one student and amount are required.' });
+  }
   try {
-    await Financial.create({ student_id, amount, type: type || 'fee', description, status: status || 'pending', due_date: due_date || null, semester: semester || null, year_of_study: year_of_study || null });
-    res.json({ message: 'Record added.' });
+    const docs = targetIds.map(sid => ({
+      student_id: sid,
+      amount,
+      type: type || 'fee',
+      description: description || null,
+      status: status || 'pending',
+      due_date: due_date || null,
+      semester: semester || null,
+      year_of_study: year_of_study || null,
+    }));
+    await Financial.insertMany(docs);
+    res.json({ message: `Added ${docs.length} record(s).`, count: docs.length });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
