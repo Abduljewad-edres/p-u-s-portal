@@ -41,6 +41,7 @@ function AdminDashboard() {
   const [courseList, setCourseList] = useState([]);
   const [newCourse, setNewCourse] = useState({ course_name: "", course_code: "", credits: 3, section: "", teacher_id: "", department_id: "", year_of_study: "", semester: "" });
   const [gradeList, setGradeList] = useState([]);
+  const [selectedStudentGrades, setSelectedStudentGrades] = useState(null);
   const [financialList, setFinancialList] = useState([]);
   const [newFinancial, setNewFinancial] = useState({ student_id: "", amount: "", type: "fee", description: "", due_date: "" });
   const [notices, setNotices] = useState([]);
@@ -783,19 +784,98 @@ function AdminDashboard() {
           )}
 
           {/* ── GRADES ── */}
-          {activeTab === "grades" && (
+          {activeTab === "grades" && (() => {
+            const groupGradesBySemester = (grades) => {
+              const sorted = [...grades].sort((a, b) => {
+                if ((a.year_of_study || 0) !== (b.year_of_study || 0)) return (a.year_of_study || 0) - (b.year_of_study || 0);
+                if ((a.semester || 0) !== (b.semester || 0)) return (a.semester || 0) - (b.semester || 0);
+                return (a.course_name || "").localeCompare(b.course_name || "");
+              });
+              const groups = {};
+              for (const g of sorted) {
+                const key = `Year ${g.year_of_study || "?"} — Semester ${g.semester || "?"}`;
+                if (!groups[key]) groups[key] = [];
+                groups[key].push(g);
+              }
+              return Object.entries(groups);
+            };
+
+            const printStudentGradeReport = (student, semesterEntries) => {
+              const w = window.open("", "_blank");
+              if (!w) return;
+              const isSingle = semesterEntries.length === 1;
+              const titleSuffix = isSingle ? semesterEntries[0][0] : "All Semesters";
+              const tablesHtml = semesterEntries.map(([semLabel, semGrades]) => `
+                <h3 style="color:#042954;background:#e3f2fd;padding:8px 14px;border-radius:6px;margin:20px 0 10px">${semLabel}</h3>
+                <table border="1" cellpadding="7" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px">
+                  <thead style="background:#042954;color:white">
+                    <tr><th>#</th><th>Course</th><th>Code</th><th>Mid</th><th>Final</th><th>Assign.</th><th>Quiz</th><th>Total</th><th>Grade</th><th>Remarks</th></tr>
+                  </thead>
+                  <tbody>
+                    ${semGrades.map((g, i) => `<tr style="background:${i % 2 === 0 ? "white" : "#f9f9f9"}">
+                      <td>${i + 1}</td><td>${g.course_name || "—"}</td><td>${g.course_code || "—"}</td>
+                      <td>${g.mid ?? "—"}</td><td>${g.final ?? "—"}</td>
+                      <td>${g.assignment ?? "—"}</td><td>${g.quiz ?? "—"}</td>
+                      <td><b>${g.total ?? "—"}</b></td>
+                      <td><b style="color:#042954">${g.grade || "—"}</b></td>
+                      <td>${g.remarks || "—"}</td>
+                    </tr>`).join("")}
+                  </tbody>
+                </table>`).join("");
+              w.document.write(`<!DOCTYPE html><html><head><title>${student.full_name} — ${titleSuffix}</title>
+                <style>body{font-family:Arial,sans-serif;padding:30px;color:#333}th,td{border:1px solid #ccc;padding:7px}@media print{body{padding:15px}}</style>
+              </head><body>
+                <div style="text-align:center;margin-bottom:20px">
+                  <h1 style="color:#042954;margin:0">UniFlow University</h1>
+                  <h2 style="color:#555;margin:6px 0">Student Grade Report — ${titleSuffix}</h2>
+                  <p style="margin:6px 0;font-size:13px"><b>Student:</b> ${student.full_name || "—"} &nbsp;|&nbsp; <b>ID:</b> ${student.student_id_no || "—"} &nbsp;|&nbsp; <b>Roll No:</b> ${student.roll_number || "—"} &nbsp;|&nbsp; <b>Dept:</b> ${student.department_name || "—"}</p>
+                  <p style="color:#888;font-size:12px">Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; Admin: ${user.full_name || "Administrator"}</p>
+                  <hr style="margin:14px 0">
+                </div>
+                ${tablesHtml}
+                <script>window.onload=()=>{window.print();}</script>
+              </body></html>`);
+              w.document.close();
+            };
+
+            const byDept = gradeList.reduce((acc, g) => {
+              const key = g.department_name || "—";
+              if (!acc[key]) acc[key] = [];
+              acc[key].push(g);
+              return acc;
+            }, {});
+
+            const groupStudentsInDept = (rows) => {
+              const map = new Map();
+              for (const g of rows) {
+                const key = g.student_id || `${g.roll_number || ""}_${g.full_name || ""}`;
+                if (!map.has(key)) {
+                  map.set(key, {
+                    studentKey: key,
+                    student_id: g.student_id,
+                    full_name: g.full_name || "—",
+                    student_id_no: g.student_id_no || "—",
+                    roll_number: g.roll_number || "—",
+                    section: g.section || "—",
+                    department_name: g.department_name || "—",
+                    grades: [],
+                  });
+                }
+                map.get(key).grades.push(g);
+              }
+              return Array.from(map.values()).map((st) => ({
+                ...st,
+                semesters: groupGradesBySemester(st.grades),
+              }));
+            };
+
+            return (
             <div style={whiteBox}>
               <div className="uf-flex-between" style={{ marginBottom: "16px" }}>
                 <h3 style={{ ...boxHeader, margin: 0, border: 0, padding: 0 }}>💯 Global Grade Report</h3>
                 {gradeList.length > 0 && (
                   <button onClick={() => {
-                    const w = window.open('', '_blank');
-                    const byDept = gradeList.reduce((acc, g) => {
-                      const k = g.department_name || '—';
-                      if (!acc[k]) acc[k] = [];
-                      acc[k].push(g);
-                      return acc;
-                    }, {});
+                    const w = window.open("", "_blank");
                     const sections = Object.entries(byDept).map(([dept, rows]) => `
                       <h2 style="color:white;background:#042954;padding:10px 16px;border-radius:6px;margin:24px 0 0">🏛️ ${dept}</h2>
                       <table border="1" cellpadding="7" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px">
@@ -803,25 +883,25 @@ function AdminDashboard() {
                           <tr><th>#</th><th>Student</th><th>Stu. ID</th><th>Roll No</th><th>Course</th><th>Y/S</th><th>Mid</th><th>Final</th><th>Assign.</th><th>Quiz</th><th>Total</th><th>Grade</th><th>Remarks</th></tr>
                         </thead>
                         <tbody>
-                          ${rows.map((g,i) => `<tr style="background:${i%2===0?'white':'#f9f9f9'}">
-                            <td>${i+1}</td><td>${g.full_name||'—'}</td><td>${g.student_id_no||'—'}</td>
-                            <td>${g.roll_number||'—'}</td><td>${g.course_name||'—'}</td>
-                            <td>${g.year_of_study?`Y${g.year_of_study}/S${g.semester}`:'—'}</td>
-                            <td>${g.mid??'—'}</td><td>${g.final??'—'}</td>
-                            <td>${g.assignment??'—'}</td><td>${g.quiz??'—'}</td>
-                            <td><b>${g.total??'—'}</b></td>
-                            <td><b style="color:#042954">${g.grade||'—'}</b></td>
-                            <td>${g.remarks||'—'}</td>
-                          </tr>`).join('')}
+                          ${rows.map((g, i) => `<tr style="background:${i % 2 === 0 ? "white" : "#f9f9f9"}">
+                            <td>${i + 1}</td><td>${g.full_name || "—"}</td><td>${g.student_id_no || "—"}</td>
+                            <td>${g.roll_number || "—"}</td><td>${g.course_name || "—"}</td>
+                            <td>${g.year_of_study ? `Y${g.year_of_study}/S${g.semester}` : "—"}</td>
+                            <td>${g.mid ?? "—"}</td><td>${g.final ?? "—"}</td>
+                            <td>${g.assignment ?? "—"}</td><td>${g.quiz ?? "—"}</td>
+                            <td><b>${g.total ?? "—"}</b></td>
+                            <td><b style="color:#042954">${g.grade || "—"}</b></td>
+                            <td>${g.remarks || "—"}</td>
+                          </tr>`).join("")}
                         </tbody>
-                      </table>`).join('');
+                      </table>`).join("");
                     w.document.write(`<!DOCTYPE html><html><head><title>UniFlow Grade Reports</title>
                       <style>body{font-family:Arial,sans-serif;padding:30px;color:#333}th,td{border:1px solid #ccc;padding:7px}@media print{body{padding:15px}}</style>
                     </head><body>
                       <div style="text-align:center;margin-bottom:20px">
                         <h1 style="color:#042954;margin:0">UniFlow University</h1>
                         <h2 style="color:#555;margin:6px 0">Global Grade Report — All Departments</h2>
-                        <p style="color:#888;font-size:13px">Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; Admin: ${user.full_name||'Administrator'}</p>
+                        <p style="color:#888;font-size:13px">Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; Admin: ${user.full_name || "Administrator"}</p>
                         <hr style="margin:14px 0">
                       </div>
                       ${sections}
@@ -833,22 +913,82 @@ function AdminDashboard() {
                   </button>
                 )}
               </div>
+
+              {selectedStudentGrades && (
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal" style={{ maxWidth: "860px" }}>
+                    <div className="uf-flex-between" style={{ marginBottom: "14px", borderBottom: "2px solid #042954", paddingBottom: "10px" }}>
+                      <div>
+                        <h3 style={{ margin: 0, color: "#042954" }}>🎓 {selectedStudentGrades.full_name} — Grade Report</h3>
+                        <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
+                          ID: <strong>{selectedStudentGrades.student_id_no}</strong> &nbsp;|&nbsp; Roll No: <strong>{selectedStudentGrades.roll_number}</strong> &nbsp;|&nbsp; Dept: <strong>{selectedStudentGrades.department_name}</strong>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <button
+                          onClick={() => printStudentGradeReport(selectedStudentGrades, selectedStudentGrades.semesters)}
+                          style={{ padding: "7px 14px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }}
+                        >
+                          🖨️ Print All Semesters
+                        </button>
+                        <button onClick={() => setSelectedStudentGrades(null)} style={delBtn}>✕ Close</button>
+                      </div>
+                    </div>
+
+                    {selectedStudentGrades.semesters.map(([semLabel, semGrades]) => (
+                      <div key={semLabel} style={{ marginBottom: "20px", border: "1px solid #dce5f2", borderRadius: "8px", overflow: "hidden" }}>
+                        <div className="uf-flex-between" style={{ backgroundColor: "#e3f2fd", padding: "10px 14px" }}>
+                          <h4 style={{ margin: 0, color: "#042954", fontSize: "14px" }}>📅 {semLabel}</h4>
+                          <button
+                            onClick={() => printStudentGradeReport(selectedStudentGrades, [[semLabel, semGrades]])}
+                            style={{ padding: "5px 12px", backgroundColor: "#042954", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }}
+                          >
+                            🖨️ Print Semester
+                          </button>
+                        </div>
+                        <div className="uf-table-wrap">
+                          <table style={tableStyle}>
+                            <thead><tr style={theadRow}>
+                              <th style={th}>#</th>
+                              <th style={th}>Course</th><th style={th}>Code</th>
+                              <th style={th}>Mid</th><th style={th}>Final</th>
+                              <th style={th}>Assign.</th><th style={th}>Quiz</th>
+                              <th style={th}>Total</th><th style={th}>Grade</th><th style={th}>Remarks</th>
+                            </tr></thead>
+                            <tbody>
+                              {semGrades.map((g, idx) => (
+                                <tr key={g.id} style={{ backgroundColor: idx % 2 === 0 ? "white" : "#fafafa" }}>
+                                  <td style={td}>{idx + 1}</td>
+                                  <td style={td}>{g.course_name || "—"}</td>
+                                  <td style={td}>{g.course_code || "—"}</td>
+                                  <td style={td}>{g.mid ?? "—"}</td>
+                                  <td style={td}>{g.final ?? "—"}</td>
+                                  <td style={td}>{g.assignment ?? "—"}</td>
+                                  <td style={td}>{g.quiz ?? "—"}</td>
+                                  <td style={{ ...td, fontWeight: "bold" }}>{g.total ?? "—"}</td>
+                                  <td style={{ ...td, fontWeight: "bold", color: "#042954" }}>{g.grade || "—"}</td>
+                                  <td style={td}>{g.remarks || "—"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {gradeList.length === 0
                 ? <p style={emptyTd}>No grades recorded yet.</p>
-                : (() => {
-                    // Group by department
-                    const byDept = gradeList.reduce((acc, g) => {
-                      const key = g.department_name || '—';
-                      if (!acc[key]) acc[key] = [];
-                      acc[key].push(g);
-                      return acc;
-                    }, {});
-                    return Object.entries(byDept).map(([dept, rows]) => (
+                : Object.entries(byDept).map(([dept, rows]) => {
+                    const deptStudents = groupStudentsInDept(rows);
+                    return (
                       <div key={dept} style={{ marginBottom: "30px" }}>
-                        <div style={{ backgroundColor: "#042954", color: "white", padding: "10px 16px", borderRadius: "6px 6px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ fontWeight: "bold", fontSize: "15px" }}>🏛️ {dept}</span>
+                        <div className="uf-flex-between" style={{ backgroundColor: "#042954", color: "white", padding: "10px 16px", borderRadius: "6px 6px 0 0" }}>
+                          <span style={{ fontWeight: "bold", fontSize: "15px" }}>🏛️ {dept} ({deptStudents.length} student{deptStudents.length === 1 ? "" : "s"})</span>
                           <button onClick={() => {
-                            const w = window.open('', '_blank');
+                            const w = window.open("", "_blank");
                             w.document.write(`<!DOCTYPE html><html><head><title>Grade Report — ${dept}</title><style>body{font-family:Arial,sans-serif;padding:30px}th,td{border:1px solid #ccc;padding:7px}table{width:100%;border-collapse:collapse}</style></head><body>
                               <div style="text-align:center;margin-bottom:20px">
                                 <h1 style="color:#042954;margin:0">UniFlow University</h1>
@@ -857,7 +997,7 @@ function AdminDashboard() {
                               </div>
                               <table border="1" cellpadding="7" cellspacing="0">
                                 <thead style="background:#042954;color:white"><tr><th>#</th><th>Student</th><th>Stu. ID</th><th>Roll No</th><th>Course</th><th>Y/S</th><th>Mid</th><th>Final</th><th>Assign.</th><th>Quiz</th><th>Total</th><th>Grade</th><th>Remarks</th></tr></thead>
-                                <tbody>${rows.map((g,i) => `<tr style="background:${i%2===0?'white':'#f9f9f9'}"><td>${i+1}</td><td>${g.full_name||'—'}</td><td>${g.student_id_no||'—'}</td><td>${g.roll_number||'—'}</td><td>${g.course_name||'—'}</td><td>${g.year_of_study?`Y${g.year_of_study}/S${g.semester}`:'—'}</td><td>${g.mid??'—'}</td><td>${g.final??'—'}</td><td>${g.assignment??'—'}</td><td>${g.quiz??'—'}</td><td><b>${g.total??'—'}</b></td><td><b style="color:#042954">${g.grade||'—'}</b></td><td>${g.remarks||'—'}</td></tr>`).join('')}</tbody>
+                                <tbody>${rows.map((g, i) => `<tr style="background:${i % 2 === 0 ? "white" : "#f9f9f9"}"><td>${i + 1}</td><td>${g.full_name || "—"}</td><td>${g.student_id_no || "—"}</td><td>${g.roll_number || "—"}</td><td>${g.course_name || "—"}</td><td>${g.year_of_study ? `Y${g.year_of_study}/S${g.semester}` : "—"}</td><td>${g.mid ?? "—"}</td><td>${g.final ?? "—"}</td><td>${g.assignment ?? "—"}</td><td>${g.quiz ?? "—"}</td><td><b>${g.total ?? "—"}</b></td><td><b style="color:#042954">${g.grade || "—"}</b></td><td>${g.remarks || "—"}</td></tr>`).join("")}</tbody>
                               </table>
                               <script>window.onload=()=>{window.print();}</script>
                             </body></html>`);
@@ -873,38 +1013,47 @@ function AdminDashboard() {
                             <th style={th}>Student</th>
                             <th style={th}>Student ID</th>
                             <th style={th}>Roll No</th>
-                            <th style={th}>Course</th>
-                            <th style={th}>Year/Sem</th>
-                            <th style={th}>Mid</th><th style={th}>Final</th>
-                            <th style={th}>Assign.</th><th style={th}>Quiz</th>
-                            <th style={th}>Total</th><th style={th}>Grade</th><th style={th}>Remarks</th>
+                            <th style={th}>Semesters</th>
+                            <th style={th}>Total Courses</th>
+                            <th style={th}>Action</th>
                           </tr></thead>
                           <tbody>
-                            {rows.map((g, i) => (
-                              <tr key={g.id} style={{ backgroundColor: i % 2 === 0 ? "white" : "#fafafa" }}>
+                            {deptStudents.map((st, i) => (
+                              <tr key={st.studentKey} style={{ backgroundColor: i % 2 === 0 ? "white" : "#fafafa" }}>
                                 <td style={td}>{i + 1}</td>
-                                <td style={td}>{g.full_name}</td>
-                                <td style={td}>{g.student_id_no}</td>
-                                <td style={td}>{g.roll_number}</td>
-                                <td style={td}>{g.course_name}</td>
-                                <td style={td}>{g.year_of_study ? `Y${g.year_of_study}/S${g.semester}` : "—"}</td>
-                                <td style={td}>{g.mid ?? "—"}</td>
-                                <td style={td}>{g.final ?? "—"}</td>
-                                <td style={td}>{g.assignment ?? "—"}</td>
-                                <td style={td}>{g.quiz ?? "—"}</td>
-                                <td style={{ ...td, fontWeight: "bold" }}>{g.total ?? "—"}</td>
-                                <td style={{ ...td, fontWeight: "bold", color: "#042954" }}>{g.grade || "—"}</td>
-                                <td style={td}>{g.remarks || "—"}</td>
+                                <td style={td}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedStudentGrades(st)}
+                                    style={{ background: "none", border: "none", padding: 0, color: "#042954", fontWeight: "bold", cursor: "pointer", textDecoration: "underline", fontSize: "14px", textAlign: "left" }}
+                                  >
+                                    {st.full_name}
+                                  </button>
+                                </td>
+                                <td style={td}>{st.student_id_no}</td>
+                                <td style={td}>{st.roll_number}</td>
+                                <td style={td}>{st.semesters.length}</td>
+                                <td style={td}>{st.grades.length}</td>
+                                <td style={td}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedStudentGrades(st)}
+                                    style={{ ...opBtn, backgroundColor: "#042954" }}
+                                  >
+                                    📊 View Grades
+                                  </button>
+                                </td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                         </div>
                       </div>
-                    ));
-                  })()}
+                    );
+                  })}
             </div>
-          )}
+            );
+          })()}
 
           {/* ── FINANCIAL ── */}
           {activeTab === "financial" && (

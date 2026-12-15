@@ -616,15 +616,18 @@ app.delete('/admin/courses/:id', async (req, res) => {
 app.get('/admin/grades', async (_req, res) => {
   try {
     const docs = await Grade.find()
-      .populate({ path: 'student_id', select: 'full_name roll_number student_id_no department_id', populate: { path: 'department_id', select: 'name' } })
-      .populate('course_id', 'course_name');
+      .populate({ path: 'student_id', select: 'full_name roll_number student_id_no section department_id', populate: { path: 'department_id', select: 'name' } })
+      .populate('course_id', 'course_name course_code');
     const mapped = docs.map(g => ({
       id: g._id.toString(),
+      student_id: g.student_id?._id?.toString() || null,
       full_name: g.student_id?.full_name,
       student_id_no: g.student_id?.student_id_no || '—',
       roll_number: g.student_id?.roll_number,
+      section: g.student_id?.section || '—',
       department_name: g.student_id?.department_id?.name || '—',
       course_name: g.course_id?.course_name,
+      course_code: g.course_id?.course_code || '—',
       year_of_study: g.year_of_study, semester: g.semester,
       mid: g.mid, final: g.final, assignment: g.assignment, quiz: g.quiz,
       total: g.total, grade: g.grade, remarks: g.remarks,
