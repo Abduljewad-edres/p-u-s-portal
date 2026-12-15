@@ -37,6 +37,8 @@ function AdminDashboard() {
   const [showAddDetails, setShowAddDetails] = useState(true);
   const [sectionFilter, setSectionFilter] = useState("all");
   const [deptFilter, setDeptFilter] = useState("all");
+  const [yearFilter, setYearFilter] = useState("all");
+  const [semFilter, setSemFilter] = useState("all");
   const [teacherList, setTeacherList] = useState([]);
   const [newTeacher, setNewTeacher] = useState({ username: "", full_name: "", password: "123", email: "", contact_no: "", gender: "", department_id: "", teacher_id_no: "", ...INITIAL_TEACHER_DETAILS });
   const [editTeacher, setEditTeacher] = useState(null);
@@ -275,20 +277,31 @@ function AdminDashboard() {
     fetchSettings();
   };
 
-  // Group students by dept → section
-  const groupedStudents = studentList.reduce((acc, s) => {
-    const dept = s.department_name || "No Department";
-    const sec = s.section || "No Section";
-    if (!acc[dept]) acc[dept] = {};
-    if (!acc[dept][sec]) acc[dept][sec] = [];
-    acc[dept][sec].push(s);
-    return acc;
-  }, {});
-
   const filteredStudents = studentList.filter(s =>
-    (deptFilter === "all" || s.department_name === deptFilter) &&
+    (deptFilter === "all" || (s.department_name || "No Department") === deptFilter) &&
+    (yearFilter === "all" || String(s.year_of_study || 1) === yearFilter) &&
+    (semFilter === "all" || String(s.semester || 1) === semFilter) &&
     (sectionFilter === "all" || (s.section || "No Section") === sectionFilter)
   );
+
+  // Group filtered students by department → Year & Semester (sorted chronologically)
+  const groupedStudents = Object.entries(
+    filteredStudents.reduce((acc, s) => {
+      const dept = s.department_name || "No Department";
+      const year = Number(s.year_of_study) || 1;
+      const sem = Number(s.semester) || 1;
+      const ysKey = `${year}_${sem}`;
+      if (!acc[dept]) acc[dept] = {};
+      if (!acc[dept][ysKey]) acc[dept][ysKey] = { year, semester: sem, label: `Year ${year} — Semester ${sem}`, students: [] };
+      acc[dept][ysKey].students.push(s);
+      return acc;
+    }, {})
+  )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([dept, ysMap]) => ({
+      dept,
+      groups: Object.values(ysMap).sort((a, b) => (a.year - b.year) || (a.semester - b.semester)),
+    }));
   const allSections = [...new Set(studentList.map(s => s.section || "No Section"))].sort();
   const allDeptNames = [...new Set(studentList.map(s => s.department_name || "No Department"))].sort();
   const filteredNotices = notices.filter(n => noticeAudienceFilter === "all" || n.audience === noticeAudienceFilter || n.audience === "all");
@@ -655,6 +668,18 @@ function AdminDashboard() {
                   <option value="all">All Departments</option>
                   {allDeptNames.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
+                <select style={selectSm} value={yearFilter} onChange={e => setYearFilter(e.target.value)}>
+                  <option value="all">All Years</option>
+                  <option value="1">Year 1</option>
+                  <option value="2">Year 2</option>
+                  <option value="3">Year 3</option>
+                  <option value="4">Year 4</option>
+                </select>
+                <select style={selectSm} value={semFilter} onChange={e => setSemFilter(e.target.value)}>
+                  <option value="all">All Semesters</option>
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
+                </select>
                 <select style={selectSm} value={sectionFilter} onChange={e => setSectionFilter(e.target.value)}>
                   <option value="all">All Sections</option>
                   {allSections.map(s => <option key={s} value={s}>{s}</option>)}
@@ -662,38 +687,48 @@ function AdminDashboard() {
                 <span style={{ fontSize: "13px", color: "#888" }}>{filteredStudents.length} student(s)</span>
               </div>
 
-              {deptFilter === "all" && sectionFilter === "all" ? (
-                Object.keys(groupedStudents).length === 0
-                  ? <p style={emptyTd}>No students yet.</p>
-                  : Object.entries(groupedStudents).map(([dept, sections]) => (
-                    <div key={dept} style={{ marginBottom: "25px" }}>
-                      <h4 style={{ color: "#042954", borderBottom: "2px solid #ffc107", paddingBottom: "6px", marginBottom: "12px" }}>🏛️ {dept}</h4>
-                      {Object.entries(sections).map(([sec, students]) => (
-                        <div key={sec} style={{ marginBottom: "15px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
-                            <span style={{ backgroundColor: "#042954", color: "white", padding: "3px 10px", borderRadius: "12px", fontSize: "12px" }}>Section {sec}</span>
-                            <span style={{ fontSize: "12px", color: "#888" }}>{students.length} student(s)</span>
+              {groupedStudents.length === 0 ? (
+                <p style={emptyTd}>
+                  {studentList.length === 0 ? "No students yet." : "No students match the filter."}
+                </p>
+              ) : (
+                groupedStudents.map(({ dept, groups }) => {
+                  const deptTotal = groups.reduce((sum, g) => sum + g.students.length, 0);
+                  return (
+                    <div key={dept} style={{ marginBottom: "28px" }}>
+                      <h4 style={{ color: "#042954", borderBottom: "2px solid #ffc107", paddingBottom: "6px", marginBottom: "14px" }}>
+                        🏛️ {dept} <span style={{ fontSize: "12px", fontWeight: "normal", color: "#666" }}>({deptTotal} student{deptTotal === 1 ? "" : "s"})</span>
+                      </h4>
+                      {groups.map(grp => (
+                        <div key={grp.label} style={{ marginBottom: "16px", border: "1px solid #dce5f2", borderRadius: "8px", overflow: "hidden" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 14px", backgroundColor: "#e3f2fd" }}>
+                            <span style={{ backgroundColor: "#042954", color: "white", padding: "3px 12px", borderRadius: "12px", fontSize: "12px", fontWeight: "bold" }}>
+                              📅 {grp.label}
+                            </span>
+                            <span style={{ fontSize: "12px", color: "#555" }}>{grp.students.length} student{grp.students.length === 1 ? "" : "s"}</span>
                           </div>
                           <div className="uf-table-wrap">
                           <table style={tableStyle}>
                             <thead><tr style={theadRow}>
-                              <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
-                              <th style={th}>Fayida FAN</th><th style={th}>Year/Sem</th><th style={th}>Docs</th><th style={th}>Email</th><th style={th}>Actions</th>
+                              <th style={th}>#</th><th style={th}>Name</th><th style={th}>Student ID</th><th style={th}>Roll No</th>
+                              <th style={th}>Section</th><th style={th}>Fayida FAN</th><th style={th}>Docs</th><th style={th}>Email</th><th style={th}>Actions</th>
                             </tr></thead>
                             <tbody>
-                              {students.map((s, i) => (
+                              {grp.students.map((s, i) => (
                                 <tr key={s.id}>
-                                  <td style={td}>{i+1}</td><td style={td}>{s.full_name}</td>
-                                  <td style={td}>{s.roll_number}</td>
-                                  <td style={td}>{s.fayida_fan_number || "—"}</td>
+                                  <td style={td}>{i + 1}</td>
                                   <td style={td}>
-                                    Y{s.year_of_study||1}/S{s.semester||1}
+                                    {s.full_name}
                                     {s.semester_transition_pending && (
                                       <span style={{ marginLeft: "6px", backgroundColor: "#ff9800", color: "white", fontSize: "10px", padding: "1px 5px", borderRadius: "3px", fontWeight: "bold" }}>
                                         FEE PENDING
                                       </span>
                                     )}
                                   </td>
+                                  <td style={td}>{s.student_id_no || "—"}</td>
+                                  <td style={td}>{s.roll_number}</td>
+                                  <td style={td}>{s.section || "—"}</td>
+                                  <td style={td}>{s.fayida_fan_number || "—"}</td>
                                   <td style={td}>
                                     <span style={{ fontSize: "12px", color: (s.has_transcript_9_12 && s.has_national_exam_doc) ? "#2e7d32" : "#666", fontWeight: "bold" }}>
                                       {(s.has_transcript_9_12 ? 1 : 0) + (s.has_national_exam_doc ? 1 : 0)}/2
@@ -713,47 +748,8 @@ function AdminDashboard() {
                         </div>
                       ))}
                     </div>
-                  ))
-              ) : (
-                filteredStudents.length === 0
-                  ? <p style={emptyTd}>No students match the filter.</p>
-                  : (
-                    <div className="uf-table-wrap">
-                    <table style={tableStyle}>
-                      <thead><tr style={theadRow}>
-                        <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
-                        <th style={th}>Department</th><th style={th}>Fayida FAN</th><th style={th}>Year/Sem</th><th style={th}>Docs</th><th style={th}>Actions</th>
-                      </tr></thead>
-                      <tbody>
-                        {filteredStudents.map((s, i) => (
-                          <tr key={s.id}>
-                            <td style={td}>{i+1}</td><td style={td}>{s.full_name}</td>
-                            <td style={td}>{s.roll_number}</td><td style={td}>{s.department_name || "—"}</td>
-                            <td style={td}>{s.fayida_fan_number || "—"}</td>
-                            <td style={td}>
-                              Y{s.year_of_study||1}/S{s.semester||1}
-                              {s.semester_transition_pending && (
-                                <span style={{ marginLeft: "6px", backgroundColor: "#ff9800", color: "white", fontSize: "10px", padding: "1px 5px", borderRadius: "3px", fontWeight: "bold" }}>
-                                  FEE PENDING
-                                </span>
-                              )}
-                            </td>
-                            <td style={td}>
-                              <span style={{ fontSize: "12px", color: (s.has_transcript_9_12 && s.has_national_exam_doc) ? "#2e7d32" : "#666", fontWeight: "bold" }}>
-                                {(s.has_transcript_9_12 ? 1 : 0) + (s.has_national_exam_doc ? 1 : 0)}/2
-                              </span>
-                            </td>
-                            <td style={{ ...td, whiteSpace: "nowrap" }}>
-                              <button onClick={() => openViewStudent(s)} style={{...opBtn, backgroundColor:"#042954", marginRight:"6px"}}>👁️ View</button>
-                              <button onClick={() => openEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
-                              <button onClick={() => handleDeleteStudent(s.id)} style={delBtn}>Delete</button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    </div>
-                  )
+                  );
+                })
               )}
             </div>
           )}
