@@ -47,7 +47,7 @@ function AdminDashboard() {
   const [gradeList, setGradeList] = useState([]);
   const [selectedStudentGrades, setSelectedStudentGrades] = useState(null);
   const [financialList, setFinancialList] = useState([]);
-  const [newFinancial, setNewFinancial] = useState({ student_id: "", amount: "", type: "fee", description: "", due_date: "" });
+  const [newFinancial, setNewFinancial] = useState({ student_id: "", amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
   const [notices, setNotices] = useState([]);
   const [newNotice, setNewNotice] = useState({ title: "", content: "", audience: "all" });
   const [noticeAudienceFilter, setNoticeAudienceFilter] = useState("all");
@@ -238,12 +238,17 @@ function AdminDashboard() {
   const handleAddFinancial = async () => {
     if (!newFinancial.student_id || !newFinancial.amount) return alert("Student and amount required");
     await api.post("/admin/financial", newFinancial);
-    setNewFinancial({ student_id: "", amount: "", type: "fee", description: "", due_date: "" });
+    setNewFinancial({ student_id: "", amount: "", type: "fee", description: "", due_date: "", semester: "", year_of_study: "" });
     fetchFinancial();
   };
   const handleMarkPaid = async (id, msg) => {
-    await api.put(`/admin/financial/${id}`, { status: "paid", payment_message: msg || "Your payment has been confirmed. Thank you!" });
+    const res = await api.put(`/admin/financial/${id}`, { status: "paid", payment_message: msg || "Your payment has been confirmed. Thank you!" });
     fetchFinancial();
+    fetchStudents();
+    fetchStats();
+    if (res?.data?.promoted_to) {
+      alert(`✅ Payment approved! Student promoted to Year ${res.data.promoted_to.year_of_study}, Semester ${res.data.promoted_to.semester} and unlocked for course enrollment.`);
+    }
   };
   const handlePostNotice = async () => {
     if (!newNotice.title || !newNotice.content) return alert("Title and content required");
@@ -1288,7 +1293,7 @@ function AdminDashboard() {
               <div className="uf-form-row">
                 <select style={inputStyle} value={newFinancial.student_id} onChange={e => setNewFinancial({...newFinancial, student_id: e.target.value})}>
                   <option value="">Select Student *</option>
-                  {studentList.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>)}
+                  {studentList.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number} — Y{s.year_of_study || 1}/S{s.semester || 1})</option>)}
                 </select>
                 <input style={inputStyle} placeholder="Amount *" type="number" value={newFinancial.amount} onChange={e => setNewFinancial({...newFinancial, amount: e.target.value})} />
                 <select style={inputStyle} value={newFinancial.type} onChange={e => setNewFinancial({...newFinancial, type: e.target.value})}>
@@ -1666,7 +1671,7 @@ function AdminDashboard() {
                                     <div><span style={{ color: "#888" }}>ID:</span> <strong style={{ color: "#042954" }}>{s.student_id_no || "—"}</strong></div>
                                     <div><span style={{ color: "#888" }}>Roll No:</span> {s.roll_number || "—"}</div>
                                     <div><span style={{ color: "#888" }}>Dept:</span> {s.department_name || "—"}</div>
-                                    <div><span style={{ color: "#888" }}>Section:</span> {s.section || "—"} &nbsp;|&nbsp; <span style={{ color: "#888" }}>Year:</span> {s.year_of_study || "—"}</div>
+                                    <div><span style={{ color: "#888" }}>Section:</span> {s.section || "—"} &nbsp;|&nbsp; <span style={{ color: "#888" }}>Year:</span> {s.year_of_study || "—"} &nbsp;|&nbsp; <span style={{ color: "#888" }}>Sem:</span> {s.semester || "—"}</div>
                                     <div><span style={{ color: "#888" }}>Gender:</span> {s.gender || "—"}</div>
                                   </div>
                                 </div>
@@ -1703,7 +1708,7 @@ function AdminDashboard() {
                                       <div><span style="color:#888">ID:</span> <strong style="color:#042954">${s.student_id_no || '—'}</strong></div>
                                       <div><span style="color:#888">Roll No:</span> ${s.roll_number || '—'}</div>
                                       <div><span style="color:#888">Dept:</span> ${s.department_name || '—'}</div>
-                                      <div><span style="color:#888">Section:</span> ${s.section || '—'} | Year: ${s.year_of_study || '—'}</div>
+                                      <div><span style="color:#888">Section:</span> ${s.section || '—'} | Year: ${s.year_of_study || '—'} | Sem: ${s.semester || '—'}</div>
                                       <div><span style="color:#888">Gender:</span> ${s.gender || '—'}</div>
                                     </div>
                                   </div>

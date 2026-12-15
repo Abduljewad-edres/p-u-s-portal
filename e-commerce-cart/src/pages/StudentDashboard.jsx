@@ -47,25 +47,30 @@ function StudentDashboard() {
     .then(r => setEnrollmentEligibility(r.data))
     .catch(() => setEnrollmentEligibility({ can_enroll: true, blocking_fee: null }));
 
-  // Refresh user profile from server on mount so year/semester is always up-to-date
-  useEffect(() => {
+  const fetchProfile = () => {
     if (!user.id) return;
     api.get(`/student/profile/${user.id}`).then(r => {
       const updated = { ...user, ...r.data };
       setUser(updated);
       localStorage.setItem("user", JSON.stringify(updated));
     }).catch(() => {});
+  };
+
+  // Refresh user profile from server on mount so year/semester is always up-to-date
+  useEffect(() => {
+    fetchProfile();
   }, []);
 
   useEffect(() => {
     fetchNotices();
-    if (activeTab === "dashboard")    { fetchPerformance(); fetchAttendance(); fetchEnrolledCourses(); fetchFinancial(); }
-    if (activeTab === "courses")      { fetchEnrollmentEligibility(); fetchEnrolledCourses(); fetchAvailableCourses(); }
+    if (activeTab === "dashboard")    { fetchProfile(); fetchPerformance(); fetchAttendance(); fetchEnrolledCourses(); fetchFinancial(); }
+    if (activeTab === "courses")      { fetchProfile(); fetchEnrollmentEligibility(); fetchEnrolledCourses(); fetchAvailableCourses(); }
     if (activeTab === "assignments")  fetchAssignments();
     if (activeTab === "grades")       fetchPerformance();
     if (activeTab === "attendance")   fetchAttendance();
-    if (activeTab === "financial")    fetchFinancial();
+    if (activeTab === "financial")    { fetchProfile(); fetchFinancial(); }
     if (activeTab === "evaluation")   fetchEvalTeachers();
+    if (activeTab === "profile")      fetchProfile();
   }, [activeTab]);
 
   const handleSubmitAssignment = async (assignment_id, file_data, file_name) => {
