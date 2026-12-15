@@ -1237,16 +1237,62 @@ app.get('/teacher/attendance-summary/:courseId', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+function parseNullableNumber(val) {
+  if (val === '' || val === null || val === undefined) return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function calculateLetterGrade(total) {
+  if (total === null || total === undefined || Number.isNaN(total)) return null;
+  if (total > 90) return 'A+';
+  if (total >= 85) return 'A';
+  if (total >= 80) return 'A-';
+  if (total >= 75) return 'B+';
+  if (total >= 70) return 'B';
+  if (total >= 65) return 'B-';
+  if (total >= 60) return 'C+';
+  if (total >= 55) return 'C';
+  if (total >= 50) return 'C-';
+  if (total >= 45) return 'D';
+  if (total >= 40) return 'Fx';
+  return 'F';
+}
+
 app.post('/teacher/grades', async (req, res) => {
   const { student_id, course_id, mid, final, assignment, quiz, total, grade, remarks, year_of_study, semester } = req.body;
   try {
+    const midNum = parseNullableNumber(mid);
+    const finalNum = parseNullableNumber(final);
+    const assignNum = parseNullableNumber(assignment);
+    const quizNum = parseNullableNumber(quiz);
+    const parts = [midNum, finalNum, assignNum, quizNum].filter(v => v !== null);
+    const explicitTotal = parseNullableNumber(total);
+    const computedTotal = parts.length > 0
+      ? Math.round(parts.reduce((sum, n) => sum + n, 0) * 100) / 100
+      : explicitTotal;
+    const finalTotal = explicitTotal !== null ? explicitTotal : computedTotal;
+    const finalGrade = (grade && String(grade).trim()) || calculateLetterGrade(finalTotal);
+
     await Grade.findOneAndUpdate(
       { student_id, course_id, year_of_study: year_of_study || null, semester: semester || null },
-      { student_id, course_id, mid: mid||null, final: final||null, assignment: assignment||null, quiz: quiz||null,
-        total: total||null, grade, remarks, year_of_study: year_of_study||null, semester: semester||null, updated_at: new Date() },
+      {
+        student_id,
+        course_id,
+        mid: midNum,
+        final: finalNum,
+        assignment: assignNum,
+        quiz: quizNum,
+        total: finalTotal,
+        grade: finalGrade,
+        remarks: remarks || null,
+        year_of_study: year_of_study || null,
+        semester: semester || null,
+        updated_at: new Date(),
+      },
       { upsert: true }
     );
-    res.json({ message: 'Grade saved!' });
+    res.json({ message: 'Grade saved!', total: finalTotal, grade: finalGrade });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

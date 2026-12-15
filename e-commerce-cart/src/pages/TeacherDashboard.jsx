@@ -3,6 +3,24 @@ import api from "../services/api";
 import DashboardLayout from "../components/DashboardLayout";
 import ProfileTab from "../components/ProfileTab";
 
+function calculateLetterGrade(totalVal) {
+  if (totalVal === "" || totalVal === null || totalVal === undefined) return "";
+  const total = Number(totalVal);
+  if (!Number.isFinite(total)) return "";
+  if (total > 90) return "A+";
+  if (total >= 85) return "A";
+  if (total >= 80) return "A-";
+  if (total >= 75) return "B+";
+  if (total >= 70) return "B";
+  if (total >= 65) return "B-";
+  if (total >= 60) return "C+";
+  if (total >= 55) return "C";
+  if (total >= 50) return "C-";
+  if (total >= 45) return "D";
+  if (total >= 40) return "Fx";
+  return "F";
+}
+
 function TeacherDashboard() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user")) || { full_name: "Teacher" });
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -94,22 +112,57 @@ function TeacherDashboard() {
         assignment: existing.assignment ?? "", quiz: existing.quiz ?? "",
         total: existing.total ?? "", grade: existing.grade ?? "", remarks: existing.remarks ?? ""
       };
-      return { ...prev, [studentId]: { ...current, [field]: value } };
+      const updated = { ...current, [field]: value };
+
+      if (["mid", "final", "assignment", "quiz"].includes(field)) {
+        const componentKeys = ["mid", "final", "assignment", "quiz"];
+        const hasAny = componentKeys.some(k => updated[k] !== "" && updated[k] !== null && updated[k] !== undefined);
+        if (hasAny) {
+          const sum = componentKeys.reduce((acc, k) => {
+            const n = Number(updated[k]);
+            return acc + (updated[k] !== "" && Number.isFinite(n) ? n : 0);
+          }, 0);
+          const roundedTotal = Math.round(sum * 100) / 100;
+          updated.total = String(roundedTotal);
+          updated.grade = calculateLetterGrade(roundedTotal);
+        } else {
+          updated.total = "";
+          updated.grade = "";
+        }
+      } else if (field === "total") {
+        updated.grade = calculateLetterGrade(value);
+      }
+
+      return { ...prev, [studentId]: updated };
     });
   };
 
   const handleSaveGrade = async (studentId) => {
-    const g = gradeInputs[studentId] || {};
-    if (!g.grade) return alert("Enter a grade first");
+    const existing = gradeList.find(g => g.student_id === studentId) || {};
+    const gi = gradeInputs[studentId] || {};
+    const g = {
+      mid: gi.mid !== undefined ? gi.mid : (existing.mid ?? ""),
+      final: gi.final !== undefined ? gi.final : (existing.final ?? ""),
+      assignment: gi.assignment !== undefined ? gi.assignment : (existing.assignment ?? ""),
+      quiz: gi.quiz !== undefined ? gi.quiz : (existing.quiz ?? ""),
+      total: gi.total !== undefined ? gi.total : (existing.total ?? ""),
+      grade: gi.grade !== undefined ? gi.grade : (existing.grade ?? ""),
+      remarks: gi.remarks !== undefined ? gi.remarks : (existing.remarks ?? ""),
+    };
+    if (!g.grade && g.total === "") return alert("Enter marks or a grade first");
+    const finalGrade = g.grade || calculateLetterGrade(g.total);
     const check = await api.get("/settings/allow_grade_submission").catch(() => ({ data: { enabled: true } }));
     if (!check.data.enabled) return alert("Grade submission is currently closed by the administrator.");
     // Get year/semester from the selected course
     const course = courses.find(c => String(c.id) === String(selectedCourse));
     await api.post("/teacher/grades", {
       student_id: studentId, course_id: selectedCourse,
-      mid: g.mid || null, final: g.final || null,
-      assignment: g.assignment || null, quiz: g.quiz || null,
-      total: g.total || null, grade: g.grade,
+      mid: g.mid === "" ? null : Number(g.mid),
+      final: g.final === "" ? null : Number(g.final),
+      assignment: g.assignment === "" ? null : Number(g.assignment),
+      quiz: g.quiz === "" ? null : Number(g.quiz),
+      total: g.total === "" ? null : Number(g.total),
+      grade: finalGrade,
       remarks: g.remarks || null,
       year_of_study: course?.year_of_study || null,
       semester: course?.semester || null,
@@ -399,6 +452,9 @@ function TeacherDashboard() {
                 ) : null;
               })()}
               <h3 style={panelTitle}>Upload Grades</h3>
+              <div style={{ backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "6px", padding: "8px 12px", marginBottom: "14px", fontSize: "12px", color: "#555" }}>
+                <strong>Auto-Grading Scale:</strong> &gt;90 = A+ · 85–90 = A · 80–85 = A- · 75–80 = B+ · 70–75 = B · 65–70 = B- · 60–65 = C+ · 55–60 = C · 50–55 = C- · 45–50 = D · 40–45 = Fx · &lt;40 = F / Drop
+              </div>
               {students.length === 0
                 ? <p style={emptyMsg}>No students found for this course.</p>
                 : <div className="uf-table-wrap">
@@ -412,7 +468,7 @@ function TeacherDashboard() {
                       </tr></thead>
                       <tbody>
                         {students.map(s => {
-                          const ex = gradeList.find(g => g.roll_number === s.roll_number) || {};
+                          const ex = gradeList.find(g => g.student_id === s.id || g.roll_number === s.roll_number) || {};
                           const gi = gradeInputs[s.id] || {};
                           const val = (field) => gi[field] !== undefined ? gi[field] : (ex[field] ?? "");
                           return (
@@ -421,13 +477,17 @@ function TeacherDashboard() {
                               <td style={td}>{s.roll_number}</td>
                               {["mid","final","assignment","quiz","total"].map(f => (
                                 <td key={f} style={td}>
-                                  <input style={smallInput} type="number" placeholder="—"
+                                  <input
+                                    style={{ ...smallInput, backgroundColor: f === "total" ? "#f4f7fb" : "white", fontWeight: f === "total" ? "bold" : "normal" }}
+                                    type="number"
+                                    placeholder="—"
                                     value={val(f)}
-                                    onChange={e => handleGradeChange(s.id, f, e.target.value)} />
+                                    onChange={e => handleGradeChange(s.id, f, e.target.value)}
+                                  />
                                 </td>
                               ))}
                               <td style={td}>
-                                <input style={{...smallInput, width:"60px"}} placeholder="A"
+                                <input style={{...smallInput, width:"60px", fontWeight:"bold", color:"#042954"}} placeholder="A+"
                                   value={val("grade")}
                                   onChange={e => handleGradeChange(s.id, "grade", e.target.value)} />
                               </td>
