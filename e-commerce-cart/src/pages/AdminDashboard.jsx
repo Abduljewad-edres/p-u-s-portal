@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import api from "../services/api";
 import DashboardLayout from "../components/DashboardLayout";
 import StudentDetailFields, { INITIAL_STUDENT_DETAILS, pickStudentDetails } from "../components/StudentDetailFields";
+import TeacherDetailFields, { INITIAL_TEACHER_DETAILS, pickTeacherDetails } from "../components/TeacherDetailFields";
 
 function BarChart({ data, color }) {
   if (!data || data.length === 0) return <p style={{ color:"#999", textAlign:"center", padding:"20px" }}>No data yet.</p>;
@@ -37,7 +38,10 @@ function AdminDashboard() {
   const [sectionFilter, setSectionFilter] = useState("all");
   const [deptFilter, setDeptFilter] = useState("all");
   const [teacherList, setTeacherList] = useState([]);
-  const [newTeacher, setNewTeacher] = useState({ username: "", full_name: "", password: "123", email: "", contact_no: "", department_id: "", teacher_id_no: "" });
+  const [newTeacher, setNewTeacher] = useState({ username: "", full_name: "", password: "123", email: "", contact_no: "", gender: "", department_id: "", teacher_id_no: "", ...INITIAL_TEACHER_DETAILS });
+  const [editTeacher, setEditTeacher] = useState(null);
+  const [viewTeacher, setViewTeacher] = useState(null);
+  const [showAddTeacherDetails, setShowAddTeacherDetails] = useState(true);
   const [courseList, setCourseList] = useState([]);
   const [newCourse, setNewCourse] = useState({ course_name: "", course_code: "", credits: 3, section: "", teacher_id: "", department_id: "", year_of_study: "", semester: "" });
   const [gradeList, setGradeList] = useState([]);
@@ -110,7 +114,7 @@ function AdminDashboard() {
   };
   const handleAddStudent = async () => {
     if (!newStudent.name || !newStudent.roll) return alert("Name and Roll Number required");
-    await api.post("/admin/add-student", {
+    const res = await api.post("/admin/add-student", {
       full_name: newStudent.name, roll_number: newStudent.roll, section: newStudent.sec,
       username: newStudent.username || newStudent.roll, password: newStudent.password,
       department_id: newStudent.department_id || null,
@@ -121,7 +125,11 @@ function AdminDashboard() {
       email: newStudent.email || null,
       contact_no: newStudent.contact_no || null,
       ...pickStudentDetails(newStudent),
-    }).catch(e => alert(e.response?.data?.error || "Error"));
+    }).catch(e => { alert(e.response?.data?.error || "Error"); return null; });
+    if (!res) return;
+    if (res.data?.student_id_no) {
+      alert(`✅ Student registered! Auto-generated Student ID: ${res.data.student_id_no}`);
+    }
     setNewStudent({ name: "", roll: "", sec: "", username: "", password: "123", department_id: "", gender: "", year_of_study: "1", semester: "1", student_id_no: "", email: "", contact_no: "", ...INITIAL_STUDENT_DETAILS });
     fetchStudents(); fetchStats();
   };
@@ -164,9 +172,52 @@ function AdminDashboard() {
   };
   const handleAddTeacher = async () => {
     if (!newTeacher.full_name || !newTeacher.username) return alert("Username and Name required");
-    await api.post("/admin/add-teacher", newTeacher).catch(e => alert(e.response?.data?.error || "Error"));
-    setNewTeacher({ username: "", full_name: "", password: "123", email: "", contact_no: "", department_id: "", teacher_id_no: "" });
+    const res = await api.post("/admin/add-teacher", {
+      username: newTeacher.username,
+      full_name: newTeacher.full_name,
+      password: newTeacher.password,
+      email: newTeacher.email || null,
+      contact_no: newTeacher.contact_no || null,
+      gender: newTeacher.gender || null,
+      department_id: newTeacher.department_id || null,
+      teacher_id_no: newTeacher.teacher_id_no || null,
+      ...pickTeacherDetails(newTeacher),
+    }).catch(e => { alert(e.response?.data?.error || "Error"); return null; });
+    if (!res) return;
+    if (res.data?.teacher_id_no) {
+      alert(`✅ Teacher created! Auto-generated Teacher ID: ${res.data.teacher_id_no}`);
+    }
+    setNewTeacher({ username: "", full_name: "", password: "123", email: "", contact_no: "", gender: "", department_id: "", teacher_id_no: "", ...INITIAL_TEACHER_DETAILS });
     fetchTeachers(); fetchStats();
+  };
+  const openViewTeacher = async (t) => {
+    setViewTeacher(t);
+    try {
+      const r = await api.get(`/admin/teachers/${t.id}/details`);
+      setViewTeacher(r.data);
+    } catch { /* keep summary if details fetch fails */ }
+  };
+  const openEditTeacher = async (t) => {
+    setEditTeacher(t);
+    try {
+      const r = await api.get(`/admin/teachers/${t.id}/details`);
+      setEditTeacher(r.data);
+    } catch { /* keep summary if details fetch fails */ }
+  };
+  const handleSaveEditTeacher = async () => {
+    if (!editTeacher) return;
+    const res = await api.put(`/admin/teachers/${editTeacher.id}`, {
+      full_name: editTeacher.full_name,
+      email: editTeacher.email,
+      contact_no: editTeacher.contact_no,
+      gender: editTeacher.gender,
+      department_id: editTeacher.department_id,
+      teacher_id_no: editTeacher.teacher_id_no,
+      ...pickTeacherDetails(editTeacher),
+    }).catch(e => { alert(e.response?.data?.error || "Error"); return null; });
+    if (!res) return;
+    setEditTeacher(null);
+    fetchTeachers();
   };
   const handleDeleteTeacher = async (id) => {
     if (!window.confirm("Delete this teacher?")) return;
@@ -548,7 +599,7 @@ function AdminDashboard() {
                 <div className="uf-form-row" style={{ marginBottom: showAddDetails ? "10px" : "0" }}>
                   <input style={inputStyle} placeholder="Full Name *" value={newStudent.name} onChange={e => setNewStudent({...newStudent, name: e.target.value})} />
                   <input style={inputStyle} placeholder="Roll Number *" value={newStudent.roll} onChange={e => setNewStudent({...newStudent, roll: e.target.value})} />
-                  <input style={inputStyle} placeholder="Student ID No (e.g. STU-001)" value={newStudent.student_id_no} onChange={e => setNewStudent({...newStudent, student_id_no: e.target.value})} />
+                  <input style={inputStyle} placeholder="Student ID (auto e.g. 0001/26 if blank)" value={newStudent.student_id_no} onChange={e => setNewStudent({...newStudent, student_id_no: e.target.value})} />
                   <input style={inputStyle} placeholder="Section e.g. A" value={newStudent.sec} onChange={e => setNewStudent({...newStudent, sec: e.target.value})} />
                   <input style={inputStyle} placeholder="Username (default: roll no)" value={newStudent.username} onChange={e => setNewStudent({...newStudent, username: e.target.value})} />
                   <input style={inputStyle} placeholder="Password" value={newStudent.password} onChange={e => setNewStudent({...newStudent, password: e.target.value})} />
@@ -694,34 +745,209 @@ function AdminDashboard() {
           {activeTab === "teachers" && (
             <div style={whiteBox}>
               <h3 style={boxHeader}>👨‍🏫 Teacher Management</h3>
-              <div className="uf-form-row">
-                <input style={inputStyle} placeholder="Username *" value={newTeacher.username} onChange={e => setNewTeacher({...newTeacher, username: e.target.value})} />
-                <input style={inputStyle} placeholder="Full Name *" value={newTeacher.full_name} onChange={e => setNewTeacher({...newTeacher, full_name: e.target.value})} />
-                <input style={inputStyle} placeholder="Teacher ID No (e.g. TCH-001)" value={newTeacher.teacher_id_no} onChange={e => setNewTeacher({...newTeacher, teacher_id_no: e.target.value})} />
-                <input style={inputStyle} placeholder="Email" value={newTeacher.email} onChange={e => setNewTeacher({...newTeacher, email: e.target.value})} />
-                <input style={inputStyle} placeholder="Contact No" value={newTeacher.contact_no} onChange={e => setNewTeacher({...newTeacher, contact_no: e.target.value})} />
-                <input style={inputStyle} placeholder="Password" value={newTeacher.password} onChange={e => setNewTeacher({...newTeacher, password: e.target.value})} />
-                <select style={inputStyle} value={newTeacher.department_id} onChange={e => setNewTeacher({...newTeacher, department_id: e.target.value})}>
-                  <option value="">Select Department</option>
-                  {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
+
+              {/* View Teacher Details Modal */}
+              {viewTeacher && (
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal" style={{ maxWidth: "760px" }}>
+                    <div className="uf-flex-between" style={{ marginBottom: "16px", borderBottom: "2px solid #673ab7", paddingBottom: "10px" }}>
+                      <h3 style={{ margin: 0, color: "#042954" }}>👨‍🏫 Teacher Details — {viewTeacher.full_name}</h3>
+                      <button onClick={() => setViewTeacher(null)} style={delBtn}>✕ Close</button>
+                    </div>
+
+                    {[
+                      {
+                        title: "Account & Employment Info",
+                        items: [
+                          ["Full Name", viewTeacher.full_name],
+                          ["Teacher ID No", viewTeacher.teacher_id_no],
+                          ["Username", viewTeacher.username],
+                          ["Department", viewTeacher.department_name],
+                          ["Gender", viewTeacher.gender],
+                          ["Email", viewTeacher.email],
+                          ["Contact No", viewTeacher.contact_no],
+                          ["Employment Type", viewTeacher.employment_type],
+                          ["Hire Date", viewTeacher.hire_date],
+                        ],
+                      },
+                      {
+                        title: "Personal & Identity Details",
+                        items: [
+                          ["Date of Birth", viewTeacher.date_of_birth],
+                          ["Place of Birth", viewTeacher.place_of_birth],
+                          ["Nationality", viewTeacher.nationality],
+                          ["Current Address", viewTeacher.address],
+                          ["Fayida Digital ID (FAN)", viewTeacher.fayida_fan_number],
+                          ["Emergency Contact Name", viewTeacher.emergency_contact_name],
+                          ["Emergency Contact Phone", viewTeacher.emergency_contact_phone],
+                        ],
+                      },
+                      {
+                        title: "Academic & Professional Qualifications",
+                        items: [
+                          ["Highest Qualification", viewTeacher.qualification],
+                          ["Specialization", viewTeacher.specialization],
+                          ["Graduated University", viewTeacher.university_graduated],
+                          ["Graduation Year", viewTeacher.graduation_year],
+                          ["Years of Experience", viewTeacher.years_of_experience],
+                        ],
+                      },
+                    ].map(section => (
+                      <div key={section.title} style={{ marginBottom: "16px", padding: "14px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px" }}>
+                        <h4 style={{ margin: "0 0 10px", fontSize: "13px", color: "#042954", textTransform: "uppercase", borderBottom: "1px solid #dce5f2", paddingBottom: "6px" }}>
+                          {section.title}
+                        </h4>
+                        <div className="uf-grid-2">
+                          {section.items.map(([lbl, val]) => (
+                            <div key={lbl} style={{ backgroundColor: "white", padding: "8px 10px", borderRadius: "6px", border: "1px solid #eceff5" }}>
+                              <div style={labelSm}>{lbl}</div>
+                              <div style={{ fontSize: "13px", fontWeight: "bold", color: "#222", wordBreak: "break-word" }}>{val || "—"}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+
+                    <div style={{ marginBottom: "16px", padding: "14px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px" }}>
+                      <h4 style={{ margin: "0 0 10px", fontSize: "13px", color: "#042954", textTransform: "uppercase", borderBottom: "1px solid #dce5f2", paddingBottom: "6px" }}>
+                        Educational Document
+                      </h4>
+                      {viewTeacher.teacher_education_doc_image ? (
+                        <div style={{ backgroundColor: "white", padding: "12px", borderRadius: "6px", border: "1px solid #dce5f2" }}>
+                          <img
+                            src={viewTeacher.teacher_education_doc_image}
+                            alt="Teacher Educational Document"
+                            onClick={() => window.open(viewTeacher.teacher_education_doc_image, "_blank")}
+                            style={{ width: "100%", maxHeight: "260px", objectFit: "contain", borderRadius: "6px", border: "1px solid #e0e0e0", cursor: "pointer", backgroundColor: "#fafafa" }}
+                          />
+                          <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+                            <button type="button" onClick={() => window.open(viewTeacher.teacher_education_doc_image, "_blank")} style={{ ...opBtn, flex: 1, backgroundColor: "#1976d2" }}>
+                              🔍 Open Full
+                            </button>
+                            <a href={viewTeacher.teacher_education_doc_image} download={`teacher_doc_${viewTeacher.teacher_id_no || viewTeacher.id}.jpg`} style={{ ...opBtn, flex: 1, backgroundColor: "#042954", textAlign: "center", textDecoration: "none" }}>
+                              📥 Download
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ padding: "20px", textAlign: "center", color: "#999", fontSize: "13px", backgroundColor: "white", borderRadius: "6px" }}>
+                          Not uploaded
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: "flex", gap: "10px" }}>
+                      <button onClick={() => { const t = viewTeacher; setViewTeacher(null); openEditTeacher(t); }} style={{ ...addBtn, flex: 1 }}>
+                        ✏️ Edit Teacher
+                      </button>
+                      <button onClick={() => setViewTeacher(null)} style={{ flex: 1, padding: "10px", backgroundColor: "#607d8b", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Edit Teacher Modal */}
+              {editTeacher && (
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal" style={{ maxWidth: "740px" }}>
+                    <h3 style={{ margin: "0 0 20px", color: "#042954" }}>✏️ Edit Teacher — {editTeacher.full_name}</h3>
+                    <div className="uf-grid-2">
+                      <div><label style={labelSm}>Full Name</label><input style={inputStyle} value={editTeacher.full_name || ""} onChange={e => setEditTeacher({ ...editTeacher, full_name: e.target.value })} /></div>
+                      <div><label style={labelSm}>Teacher ID No</label><input style={inputStyle} value={editTeacher.teacher_id_no || ""} onChange={e => setEditTeacher({ ...editTeacher, teacher_id_no: e.target.value })} /></div>
+                      <div><label style={labelSm}>Email</label><input style={inputStyle} value={editTeacher.email || ""} onChange={e => setEditTeacher({ ...editTeacher, email: e.target.value })} /></div>
+                      <div><label style={labelSm}>Contact No</label><input style={inputStyle} value={editTeacher.contact_no || ""} onChange={e => setEditTeacher({ ...editTeacher, contact_no: e.target.value })} /></div>
+                      <div><label style={labelSm}>Department</label>
+                        <select style={inputStyle} value={editTeacher.department_id || ""} onChange={e => setEditTeacher({ ...editTeacher, department_id: e.target.value })}>
+                          <option value="">Select</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                        </select>
+                      </div>
+                      <div><label style={labelSm}>Gender</label>
+                        <select style={inputStyle} value={editTeacher.gender || ""} onChange={e => setEditTeacher({ ...editTeacher, gender: e.target.value })}>
+                          <option value="">—</option><option value="Male">Male</option><option value="Female">Female</option>
+                        </select>
+                      </div>
+                    </div>
+                    <TeacherDetailFields
+                      values={editTeacher}
+                      onChange={(field, val) => setEditTeacher(prev => ({ ...prev, [field]: val }))}
+                      inputStyle={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                      labelStyle={labelSm}
+                    />
+                    <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
+                      <button onClick={handleSaveEditTeacher} style={{ ...addBtn, flex: 1 }}>💾 Save Changes</button>
+                      <button onClick={() => setEditTeacher(null)} style={{ flex: 1, padding: "10px", backgroundColor: "#e53935", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>Cancel</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Add Teacher Form */}
+              <div style={{ marginBottom: "20px", padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
+                <div className="uf-flex-between" style={{ marginBottom: "12px" }}>
+                  <strong style={{ color: "#042954", fontSize: "14px" }}>➕ Register New Teacher</strong>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddTeacherDetails(v => !v)}
+                    style={{ padding: "5px 12px", backgroundColor: "#e3eaf6", color: "#042954", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }}
+                  >
+                    {showAddTeacherDetails ? "▲ Hide Detailed Info & Document" : "▼ Show Detailed Info & Document"}
+                  </button>
+                </div>
+                <div className="uf-form-row" style={{ marginBottom: showAddTeacherDetails ? "10px" : "0" }}>
+                  <input style={inputStyle} placeholder="Username *" value={newTeacher.username} onChange={e => setNewTeacher({...newTeacher, username: e.target.value})} />
+                  <input style={inputStyle} placeholder="Full Name *" value={newTeacher.full_name} onChange={e => setNewTeacher({...newTeacher, full_name: e.target.value})} />
+                  <input style={inputStyle} placeholder="Teacher ID (auto e.g. 0001/26 if blank)" value={newTeacher.teacher_id_no} onChange={e => setNewTeacher({...newTeacher, teacher_id_no: e.target.value})} />
+                  <input style={inputStyle} placeholder="Email" value={newTeacher.email} onChange={e => setNewTeacher({...newTeacher, email: e.target.value})} />
+                  <input style={inputStyle} placeholder="Contact No" value={newTeacher.contact_no} onChange={e => setNewTeacher({...newTeacher, contact_no: e.target.value})} />
+                  <input style={inputStyle} placeholder="Password" value={newTeacher.password} onChange={e => setNewTeacher({...newTeacher, password: e.target.value})} />
+                  <select style={inputStyle} value={newTeacher.gender} onChange={e => setNewTeacher({...newTeacher, gender: e.target.value})}>
+                    <option value="">Gender</option>
+                    <option value="Male">Male (M)</option>
+                    <option value="Female">Female (F)</option>
+                  </select>
+                  <select style={inputStyle} value={newTeacher.department_id} onChange={e => setNewTeacher({...newTeacher, department_id: e.target.value})}>
+                    <option value="">Select Department</option>
+                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                {showAddTeacherDetails && (
+                  <TeacherDetailFields
+                    values={newTeacher}
+                    onChange={(field, val) => setNewTeacher(prev => ({ ...prev, [field]: val }))}
+                    inputStyle={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                    labelStyle={labelSm}
+                  />
+                )}
                 <button style={addBtn} onClick={handleAddTeacher}>+ Add Teacher</button>
               </div>
               <div className="uf-table-wrap">
               <table style={tableStyle}>
                 <thead><tr style={theadRow}>
-                  <th style={th}>#</th><th style={th}>Name</th><th style={th}>Username</th>
-                  <th style={th}>Department</th><th style={th}>Email</th><th style={th}>Action</th>
+                  <th style={th}>#</th><th style={th}>Name</th><th style={th}>Teacher ID</th><th style={th}>Username</th>
+                  <th style={th}>Department</th><th style={th}>Qualification</th><th style={th}>Doc</th><th style={th}>Email</th><th style={th}>Actions</th>
                 </tr></thead>
                 <tbody>
                   {teacherList.length === 0
-                    ? <tr><td colSpan="6" style={emptyTd}>No teachers yet.</td></tr>
+                    ? <tr><td colSpan="9" style={emptyTd}>No teachers yet.</td></tr>
                     : teacherList.map((t, i) => (
                       <tr key={t.id}>
                         <td style={td}>{i+1}</td><td style={td}>{t.full_name}</td>
+                        <td style={{ ...td, fontWeight: "bold", color: "#673ab7" }}>{t.teacher_id_no || "—"}</td>
                         <td style={td}>{t.username}</td><td style={td}>{t.department_name || "—"}</td>
+                        <td style={td}>{t.qualification || "—"}</td>
+                        <td style={td}>
+                          <span style={{ fontSize: "12px", color: t.has_education_doc ? "#2e7d32" : "#666", fontWeight: "bold" }}>
+                            {t.has_education_doc ? "1/1" : "0/1"}
+                          </span>
+                        </td>
                         <td style={td}>{t.email || "—"}</td>
-                        <td style={td}><button onClick={() => handleDeleteTeacher(t.id)} style={delBtn}>Delete</button></td>
+                        <td style={{ ...td, whiteSpace: "nowrap" }}>
+                          <button onClick={() => openViewTeacher(t)} style={{ ...opBtn, backgroundColor: "#042954", marginRight: "6px" }}>👁️ View</button>
+                          <button onClick={() => openEditTeacher(t)} style={{ ...opBtn, backgroundColor: "#1976d2", marginRight: "6px" }}>✏️ Edit</button>
+                          <button onClick={() => handleDeleteTeacher(t.id)} style={delBtn}>Delete</button>
+                        </td>
                       </tr>
                     ))}
                 </tbody>

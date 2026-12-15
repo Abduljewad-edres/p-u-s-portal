@@ -4,7 +4,7 @@ import DashboardLayout from "../components/DashboardLayout";
 import ProfileTab from "../components/ProfileTab";
 
 function TeacherDashboard() {
-  const user = JSON.parse(localStorage.getItem("user")) || { full_name: "Teacher" };
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user")) || { full_name: "Teacher" });
   const [activeTab, setActiveTab] = useState("dashboard");
   const [stats, setStats]         = useState({ courses: 0, attendancePct: 0, submissionPct: 0 });
   const [courses, setCourses]     = useState([]);
@@ -45,6 +45,13 @@ function TeacherDashboard() {
     api.get(`/teacher/assignments/${courseId}`).then(r => setAssignments(r.data)).catch(() => {});
 
   useEffect(() => {
+    if (user?.id) {
+      api.get(`/teacher/profile/${user.id}`).then(r => {
+        const updated = { ...user, ...r.data };
+        setUser(updated);
+        localStorage.setItem("user", JSON.stringify(updated));
+      }).catch(() => {});
+    }
     fetchStats();
     fetchCourses();
     fetchNotices();
@@ -535,8 +542,12 @@ function TeacherDashboard() {
 
           {activeTab === "profile" && (
             <ProfileTab user={user} role="Teacher" fields={[
+              ["Teacher ID", user.teacher_id_no || "—"],
               ["Full Name", user.full_name],
               ["Username", user.username],
+              ["Department", user.department_name || "—"],
+              ["Qualification", user.qualification || "—"],
+              ["Specialization", user.specialization || "—"],
               ["Email", user.email || "—"],
               ["Contact", user.contact_no || "—"],
               ["Role", "Teacher"],

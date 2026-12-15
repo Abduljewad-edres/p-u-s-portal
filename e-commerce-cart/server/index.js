@@ -80,6 +80,15 @@ const UserSchema = new mongoose.Schema({
   // Educational documents (base64 images)
   transcript_9_12_image:   { type: String, default: null },
   national_exam_doc_image: { type: String, default: null },
+  // Teacher professional & educational details
+  qualification:             { type: String, default: null },
+  specialization:            { type: String, default: null },
+  university_graduated:      { type: String, default: null },
+  graduation_year:           { type: String, default: null },
+  years_of_experience:       { type: String, default: null },
+  employment_type:           { type: String, default: null },
+  hire_date:                 { type: String, default: null },
+  teacher_education_doc_image: { type: String, default: null },
   // Tracks if a semester transition fee is pending approval before enrolling in the new semester
   semester_transition_pending: { type: Boolean, default: false },
   created_at:    { type: Date, default: Date.now }
@@ -298,6 +307,57 @@ function pickStudentDetailResponse(u) {
   return out;
 }
 
+const TEACHER_DETAIL_FIELDS = [
+  'date_of_birth', 'place_of_birth', 'nationality', 'address',
+  'fayida_fan_number', 'emergency_contact_name', 'emergency_contact_phone',
+  'qualification', 'specialization', 'university_graduated', 'graduation_year',
+  'years_of_experience', 'employment_type', 'hire_date',
+  'teacher_education_doc_image',
+];
+
+function extractTeacherDetails(body) {
+  const details = {};
+  for (const field of TEACHER_DETAIL_FIELDS) {
+    if (body[field] !== undefined) {
+      details[field] = body[field] || null;
+    }
+  }
+  return details;
+}
+
+function pickTeacherDetailResponse(u) {
+  const out = {};
+  for (const field of TEACHER_DETAIL_FIELDS) {
+    if (field === 'teacher_education_doc_image') continue;
+    out[field] = u[field] || null;
+  }
+  return out;
+}
+
+async function generateSequentialId(role) {
+  const idField = role === 'teacher' ? 'teacher_id_no' : 'student_id_no';
+  const yearSuffix = String(new Date().getFullYear()).slice(-2);
+  const pattern = new RegExp(`^(\\d{4})\\/${yearSuffix}$`);
+  const docs = await User.find({ role, [idField]: pattern }).select(idField);
+
+  let maxNum = 0;
+  for (const doc of docs) {
+    const match = (doc[idField] || '').match(pattern);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+
+  let nextNum = maxNum + 1;
+  while (true) {
+    const candidate = `${String(nextNum).padStart(4, '0')}/${yearSuffix}`;
+    const existing = await User.exists({ [idField]: candidate });
+    if (!existing) return candidate;
+    nextNum += 1;
+  }
+}
+
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 // ── AUTH ──────────────────────────────────────────────────────────────────────
@@ -473,6 +533,7 @@ app.post('/admin/add-student', async (req, res) => {
   const { username, full_name, password, roll_number, section, department_id, gender, contact_no, email, year_of_study, semester, student_id_no } = req.body;
   if (!full_name || !roll_number) return res.status(400).json({ error: 'full_name and roll_number required' });
   try {
+    const assignedId = (student_id_no && String(student_id_no).trim()) || await generateSequentialId('student');
     const u = await User.create({
       username: username || roll_number, password: password || '123',
       full_name, role: 'student',
@@ -480,10 +541,10 @@ app.post('/admin/add-student', async (req, res) => {
       roll_number, section: section || null, gender: gender || null,
       contact_no: contact_no || null, email: email || null,
       year_of_study: year_of_study || 1, semester: semester || 1,
-      student_id_no: student_id_no || `STU-${Date.now()}`,
+      student_id_no: assignedId,
       ...extractStudentDetails(req.body),
     });
-    res.json({ message: 'Student added!', id: u._id.toString() });
+    res.json({ message: 'Student added!', id: u._id.toString(), student_id_no: u.student_id_no });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -544,27 +605,106 @@ app.put('/admin/students/:id', async (req, res) => {
 // ── ADMIN TEACHERS ────────────────────────────────────────────────────────────
 app.get('/admin/teachers', async (_req, res) => {
   try {
-    const docs = await User.find({ role: 'teacher' }).populate('department_id', 'name').sort({ full_name: 1 });
-    res.json(docs.map(u => ({
-      id: u._id.toString(), username: u.username, full_name: u.full_name,
-      email: u.email, contact_no: u.contact_no, created_at: u.created_at,
+    const [docs, docIds] = await Promise.all([
+      User.find({ role: 'teacher' })
+        .select('-teacher_education_doc_image -password')
+        .populate('department_id', 'name')
+        .sort({ full_name: 1 }),
+      User.find({ role: 'teacher', teacher_education_doc_image: { $nin: [null, ''] } }).distinct('_id'),
+    ]);
+    const hasDocSet = new Set(docIds.map(id => id.toString()));
+
+    res.json(docs.map(u => {
+      const id = u._id.toString();
+      return {
+        id, username: u.username, full_name: u.full_name,
+        email: u.email, contact_no: u.contact_no, gender: u.gender, created_at: u.created_at,
+        department_name: u.department_id?.name || null,
+        department_id: u.department_id?._id?.toString() || null,
+        teacher_id_no: u.teacher_id_no || null,
+        profile_photo: u.profile_photo || null,
+        ...pickTeacherDetailResponse(u),
+        has_education_doc: hasDocSet.has(id),
+      };
+    }));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/admin/teachers/:id/details', async (req, res) => {
+  try {
+    const u = await User.findOne({ _id: req.params.id, role: 'teacher' })
+      .select('-password')
+      .populate('department_id', 'name');
+    if (!u) return res.status(404).json({ error: 'Teacher not found' });
+    res.json({
+      id: u._id.toString(),
+      username: u.username,
+      full_name: u.full_name,
+      email: u.email,
+      contact_no: u.contact_no,
+      gender: u.gender,
+      created_at: u.created_at,
       department_name: u.department_id?.name || null,
+      department_id: u.department_id?._id?.toString() || null,
       teacher_id_no: u.teacher_id_no || null,
       profile_photo: u.profile_photo || null,
-    })));
+      ...pickTeacherDetailResponse(u),
+      teacher_education_doc_image: u.teacher_education_doc_image || null,
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/admin/add-teacher', async (req, res) => {
-  const { username, full_name, password, email, contact_no, department_id, teacher_id_no } = req.body;
+  const { username, full_name, password, email, contact_no, gender, department_id, teacher_id_no } = req.body;
   if (!full_name || !username) return res.status(400).json({ error: 'username and full_name required' });
   try {
+    const assignedId = (teacher_id_no && String(teacher_id_no).trim()) || await generateSequentialId('teacher');
     const u = await User.create({
       username, password: password || '123', full_name, role: 'teacher',
       department_id: department_id || null, email: email || null, contact_no: contact_no || null,
-      teacher_id_no: teacher_id_no || `TCH-${Date.now()}`,
+      gender: gender || null,
+      teacher_id_no: assignedId,
+      ...extractTeacherDetails(req.body),
     });
-    res.json({ message: 'Teacher added!', id: u._id.toString() });
+    res.json({ message: 'Teacher added!', id: u._id.toString(), teacher_id_no: u.teacher_id_no });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/admin/teachers/:id', async (req, res) => {
+  const { full_name, email, contact_no, gender, department_id, teacher_id_no } = req.body;
+  try {
+    const u = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'teacher' },
+      {
+        full_name,
+        email: email || null,
+        contact_no: contact_no || null,
+        gender: gender || null,
+        department_id: department_id || null,
+        ...(teacher_id_no ? { teacher_id_no } : {}),
+        ...extractTeacherDetails(req.body),
+      },
+      { new: true }
+    );
+    if (!u) return res.status(404).json({ error: 'Teacher not found' });
+    res.json({ message: 'Teacher updated!' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/teacher/profile/:id', async (req, res) => {
+  try {
+    const u = await User.findOne({ _id: req.params.id, role: 'teacher' })
+      .select('-password -teacher_education_doc_image')
+      .populate('department_id', 'name');
+    if (!u) return res.status(404).json({ error: 'Not found' });
+    const user = u.toObject();
+    user.id = u._id.toString();
+    user.department_name = u.department_id?.name || null;
+    user.department_id = u.department_id?._id?.toString() || null;
+    user.teacher_id_no = u.teacher_id_no || null;
+    user.profile_photo = u.profile_photo || null;
+    delete user._id;
+    res.json(user);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -750,6 +890,7 @@ app.post('/student/register', async (req, res) => {
   if (!full_name || !username || !password || !roll_number)
     return res.status(400).json({ error: 'full_name, username, password and roll_number required' });
   try {
+    const studentIdNo = await generateSequentialId('student');
     const u = await User.create({
       username, password, full_name, role: 'student',
       department_id: department_id || null,
@@ -758,7 +899,7 @@ app.post('/student/register', async (req, res) => {
       gender: gender || null,
       year_of_study: year_of_study || 1,
       semester: semester || 1,
-      student_id_no: `STU-${Date.now()}`,
+      student_id_no: studentIdNo,
       ...extractStudentDetails(req.body),
     });
     res.json({ message: 'Registered successfully!', student_id_no: u.student_id_no });

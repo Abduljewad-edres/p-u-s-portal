@@ -1,4 +1,5 @@
 import React from "react";
+import { compressImageFile } from "../utils/imageUpload";
 
 export const INITIAL_STUDENT_DETAILS = {
   date_of_birth: "",
@@ -37,35 +38,6 @@ export function pickStudentDetails(source = {}) {
   return result;
 }
 
-function compressDocumentImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Failed to read image file."));
-    reader.onload = (ev) => {
-      const rawDataUrl = ev.target.result;
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 1200;
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return resolve(rawDataUrl);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL("image/jpeg", 0.85));
-        } catch {
-          resolve(rawDataUrl);
-        }
-      };
-      img.onerror = () => resolve(rawDataUrl);
-      img.src = rawDataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 const sectionBoxStyle = {
   marginTop: "14px",
   marginBottom: "14px",
@@ -90,7 +62,7 @@ function StudentDetailFields({ values, onChange, inputStyle, labelStyle }) {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressDocumentImage(file);
+      const dataUrl = await compressImageFile(file);
       onChange(field, dataUrl);
     } catch {
       alert("Could not read image file. Please try another image.");

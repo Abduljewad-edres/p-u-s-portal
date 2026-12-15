@@ -857,6 +857,7 @@ function StudentDashboard() {
           {/* PROFILE */}
           {activeTab === "profile" && (
             <ProfileTab user={user} role="Student" fields={[
+              ["Student ID", user.student_id_no || "—"],
               ["Full Name", user.full_name],
               ["Username", user.username],
               ["Roll Number", user.roll_number],
@@ -864,6 +865,9 @@ function StudentDashboard() {
               ["Department", user.department_name || "—"],
               ["Year of Study", user.year_of_study ? `Year ${user.year_of_study}` : "—"],
               ["Semester", user.semester ? `Semester ${user.semester}` : "—"],
+              ["Date of Birth", user.date_of_birth || "—"],
+              ["Place of Birth", user.place_of_birth || "—"],
+              ["Fayida FAN", user.fayida_fan_number || "—"],
               ["Email", user.email || "—"],
               ["Contact", user.contact_no || "—"],
             ]} />
