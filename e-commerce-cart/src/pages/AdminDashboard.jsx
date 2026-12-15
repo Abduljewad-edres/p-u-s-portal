@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import api from "../services/api";
 import DashboardLayout from "../components/DashboardLayout";
+import StudentDetailFields, { INITIAL_STUDENT_DETAILS, pickStudentDetails } from "../components/StudentDetailFields";
 
 function BarChart({ data, color }) {
   if (!data || data.length === 0) return <p style={{ color:"#999", textAlign:"center", padding:"20px" }}>No data yet.</p>;
@@ -29,8 +30,10 @@ function AdminDashboard() {
   const [departments, setDepartments] = useState([]);
   const [newDept, setNewDept] = useState({ name: "", code: "" });
   const [studentList, setStudentList] = useState([]);
-  const [newStudent, setNewStudent] = useState({ name: "", roll: "", sec: "", username: "", password: "123", department_id: "", gender: "", year_of_study: "1", semester: "1", student_id_no: "" });
+  const [newStudent, setNewStudent] = useState({ name: "", roll: "", sec: "", username: "", password: "123", department_id: "", gender: "", year_of_study: "1", semester: "1", student_id_no: "", email: "", contact_no: "", ...INITIAL_STUDENT_DETAILS });
   const [editStudent, setEditStudent] = useState(null); // student being edited
+  const [viewStudent, setViewStudent] = useState(null); // student details modal
+  const [showAddDetails, setShowAddDetails] = useState(true);
   const [sectionFilter, setSectionFilter] = useState("all");
   const [deptFilter, setDeptFilter] = useState("all");
   const [teacherList, setTeacherList] = useState([]);
@@ -114,9 +117,26 @@ function AdminDashboard() {
       year_of_study: newStudent.year_of_study || 1,
       semester: newStudent.semester || 1,
       student_id_no: newStudent.student_id_no || null,
+      email: newStudent.email || null,
+      contact_no: newStudent.contact_no || null,
+      ...pickStudentDetails(newStudent),
     }).catch(e => alert(e.response?.data?.error || "Error"));
-    setNewStudent({ name: "", roll: "", sec: "", username: "", password: "123", department_id: "", gender: "", year_of_study: "1", semester: "1", student_id_no: "" });
+    setNewStudent({ name: "", roll: "", sec: "", username: "", password: "123", department_id: "", gender: "", year_of_study: "1", semester: "1", student_id_no: "", email: "", contact_no: "", ...INITIAL_STUDENT_DETAILS });
     fetchStudents(); fetchStats();
+  };
+  const openViewStudent = async (s) => {
+    setViewStudent(s);
+    try {
+      const r = await api.get(`/admin/students/${s.id}/details`);
+      setViewStudent(r.data);
+    } catch { /* keep summary if details fetch fails */ }
+  };
+  const openEditStudent = async (s) => {
+    setEditStudent(s);
+    try {
+      const r = await api.get(`/admin/students/${s.id}/details`);
+      setEditStudent(r.data);
+    } catch { /* keep summary if details fetch fails */ }
   };
   const handleDeleteStudent = async (id) => {
     if (!window.confirm("Delete this student?")) return;
@@ -133,6 +153,7 @@ function AdminDashboard() {
       year_of_study: editStudent.year_of_study,
       semester: editStudent.semester,
       student_id_no: editStudent.student_id_no,
+      ...pickStudentDetails(editStudent),
     }).catch(e => { alert(e.response?.data?.error || "Error"); return null; });
     setEditStudent(null);
     fetchStudents();
@@ -336,10 +357,138 @@ function AdminDashboard() {
             <div style={whiteBox}>
               <h3 style={boxHeader}>👥 Student Management</h3>
 
+              {/* View Student Full Details Modal */}
+              {viewStudent && (
+                <div className="uf-modal-overlay">
+                  <div className="uf-modal" style={{ maxWidth: "760px" }}>
+                    <div className="uf-flex-between" style={{ marginBottom: "16px", borderBottom: "2px solid #042954", paddingBottom: "10px" }}>
+                      <h3 style={{ margin: 0, color: "#042954" }}>🎓 Student Registration Details — {viewStudent.full_name}</h3>
+                      <button onClick={() => setViewStudent(null)} style={delBtn}>✕ Close</button>
+                    </div>
+
+                    {[
+                      {
+                        title: "Academic & Account Info",
+                        items: [
+                          ["Full Name", viewStudent.full_name],
+                          ["Student ID No", viewStudent.student_id_no],
+                          ["Roll Number", viewStudent.roll_number],
+                          ["Username", viewStudent.username],
+                          ["Department", viewStudent.department_name],
+                          ["Section", viewStudent.section],
+                          ["Year / Semester", `Year ${viewStudent.year_of_study || 1} — Semester ${viewStudent.semester || 1}`],
+                          ["Gender", viewStudent.gender],
+                          ["Email", viewStudent.email],
+                          ["Contact No", viewStudent.contact_no],
+                        ],
+                      },
+                      {
+                        title: "Personal & Identity Details",
+                        items: [
+                          ["Date of Birth", viewStudent.date_of_birth],
+                          ["Place of Birth", viewStudent.place_of_birth],
+                          ["Nationality", viewStudent.nationality],
+                          ["Current Address", viewStudent.address],
+                          ["Fayida Digital ID (FAN)", viewStudent.fayida_fan_number],
+                          ["Economic Status", viewStudent.economic_status],
+                          ["Emergency Contact Name", viewStudent.emergency_contact_name],
+                          ["Emergency Contact Phone", viewStudent.emergency_contact_phone],
+                        ],
+                      },
+                      {
+                        title: "Educational Background",
+                        items: [
+                          ["Primary School Name", viewStudent.primary_school_name],
+                          ["Primary Completion Year", viewStudent.primary_school_year],
+                          ["Secondary School Name", viewStudent.secondary_school_name],
+                          ["Secondary Completion Year", viewStudent.secondary_school_year],
+                          ["Educational Background / Stream", viewStudent.education_background],
+                          ["National Exam Score", viewStudent.national_exam_score],
+                        ],
+                      },
+                      {
+                        title: "Family Information (Father & Mother)",
+                        items: [
+                          ["Father's Full Name", viewStudent.father_name],
+                          ["Father's Phone", viewStudent.father_phone],
+                          ["Father's Occupation", viewStudent.father_occupation],
+                          ["Father's Address", viewStudent.father_address],
+                          ["Mother's Full Name", viewStudent.mother_name],
+                          ["Mother's Phone", viewStudent.mother_phone],
+                          ["Mother's Occupation", viewStudent.mother_occupation],
+                          ["Mother's Address", viewStudent.mother_address],
+                        ],
+                      },
+                    ].map(section => (
+                      <div key={section.title} style={{ marginBottom: "16px", padding: "14px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px" }}>
+                        <h4 style={{ margin: "0 0 10px", fontSize: "13px", color: "#042954", textTransform: "uppercase", borderBottom: "1px solid #dce5f2", paddingBottom: "6px" }}>
+                          {section.title}
+                        </h4>
+                        <div className="uf-grid-2">
+                          {section.items.map(([lbl, val]) => (
+                            <div key={lbl} style={{ backgroundColor: "white", padding: "8px 10px", borderRadius: "6px", border: "1px solid #eceff5" }}>
+                              <div style={labelSm}>{lbl}</div>
+                              <div style={{ fontSize: "13px", fontWeight: "bold", color: "#222", wordBreak: "break-word" }}>{val || "—"}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+
+                    <div style={{ marginBottom: "16px", padding: "14px", backgroundColor: "#f8faff", border: "1px solid #e1e8f0", borderRadius: "8px" }}>
+                      <h4 style={{ margin: "0 0 10px", fontSize: "13px", color: "#042954", textTransform: "uppercase", borderBottom: "1px solid #dce5f2", paddingBottom: "6px" }}>
+                        Uploaded Educational Documents
+                      </h4>
+                      <div className="uf-grid-2">
+                        {[
+                          ["Transcript of Grade 9–12", viewStudent.transcript_9_12_image, `transcript_9_12_${viewStudent.roll_number || viewStudent.id}.jpg`],
+                          ["National Examination Document", viewStudent.national_exam_doc_image, `national_exam_${viewStudent.roll_number || viewStudent.id}.jpg`],
+                        ].map(([docLabel, imgData, fileName]) => (
+                          <div key={docLabel} style={{ backgroundColor: "white", padding: "12px", borderRadius: "6px", border: "1px solid #dce5f2" }}>
+                            <div style={labelSm}>{docLabel}</div>
+                            {imgData ? (
+                              <>
+                                <img
+                                  src={imgData}
+                                  alt={docLabel}
+                                  onClick={() => window.open(imgData, "_blank")}
+                                  style={{ width: "100%", maxHeight: "220px", objectFit: "contain", borderRadius: "6px", border: "1px solid #e0e0e0", cursor: "pointer", marginTop: "6px", backgroundColor: "#fafafa" }}
+                                />
+                                <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+                                  <button type="button" onClick={() => window.open(imgData, "_blank")} style={{ ...opBtn, flex: 1, backgroundColor: "#1976d2" }}>
+                                    🔍 Open Full
+                                  </button>
+                                  <a href={imgData} download={fileName} style={{ ...opBtn, flex: 1, backgroundColor: "#042954", textAlign: "center", textDecoration: "none" }}>
+                                    📥 Download
+                                  </a>
+                                </div>
+                              </>
+                            ) : (
+                              <div style={{ padding: "20px", textAlign: "center", color: "#999", fontSize: "13px" }}>
+                                Not uploaded
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "10px" }}>
+                      <button onClick={() => { const s = viewStudent; setViewStudent(null); openEditStudent(s); }} style={{ ...addBtn, flex: 1 }}>
+                        ✏️ Edit Student
+                      </button>
+                      <button onClick={() => setViewStudent(null)} style={{ flex: 1, padding: "10px", backgroundColor: "#607d8b", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Edit Modal */}
               {editStudent && (
                 <div className="uf-modal-overlay">
-                  <div className="uf-modal">
+                  <div className="uf-modal" style={{ maxWidth: "740px" }}>
                     <h3 style={{ margin:"0 0 20px", color:"#042954" }}>✏️ Edit Student — {editStudent.full_name}</h3>
                     <div className="uf-grid-2">
                       <div><label style={labelSm}>Full Name</label><input style={inputStyle} value={editStudent.full_name||""} onChange={e=>setEditStudent({...editStudent,full_name:e.target.value})} /></div>
@@ -369,6 +518,12 @@ function AdminDashboard() {
                         </select>
                       </div>
                     </div>
+                    <StudentDetailFields
+                      values={editStudent}
+                      onChange={(field, val) => setEditStudent(prev => ({ ...prev, [field]: val }))}
+                      inputStyle={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                      labelStyle={labelSm}
+                    />
                     <div style={{ display:"flex", gap:"10px", marginTop:"20px" }}>
                       <button onClick={handleSaveEditStudent} style={{...addBtn, flex:1}}>💾 Save Changes</button>
                       <button onClick={()=>setEditStudent(null)} style={{ flex:1, padding:"10px", backgroundColor:"#e53935", color:"white", border:"none", borderRadius:"4px", cursor:"pointer" }}>Cancel</button>
@@ -378,28 +533,50 @@ function AdminDashboard() {
               )}
 
               {/* Add form */}
-              <div className="uf-form-row" style={{ padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
-                <input style={inputStyle} placeholder="Full Name *" value={newStudent.name} onChange={e => setNewStudent({...newStudent, name: e.target.value})} />
-                <input style={inputStyle} placeholder="Roll Number *" value={newStudent.roll} onChange={e => setNewStudent({...newStudent, roll: e.target.value})} />
-                <input style={inputStyle} placeholder="Student ID No (e.g. STU-001)" value={newStudent.student_id_no} onChange={e => setNewStudent({...newStudent, student_id_no: e.target.value})} />
-                <input style={inputStyle} placeholder="Section e.g. A" value={newStudent.sec} onChange={e => setNewStudent({...newStudent, sec: e.target.value})} />
-                <input style={inputStyle} placeholder="Username (default: roll no)" value={newStudent.username} onChange={e => setNewStudent({...newStudent, username: e.target.value})} />
-                <input style={inputStyle} placeholder="Password" value={newStudent.password} onChange={e => setNewStudent({...newStudent, password: e.target.value})} />
-                <select style={inputStyle} value={newStudent.department_id} onChange={e => setNewStudent({...newStudent, department_id: e.target.value})}>
-                  <option value="">Select Department</option>
-                  {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-                <select style={inputStyle} value={newStudent.gender} onChange={e => setNewStudent({...newStudent, gender: e.target.value})}>
-                  <option value="">Gender</option>
-                  <option value="Male">Male (M)</option>
-                  <option value="Female">Female (F)</option>
-                </select>
-                <select style={inputStyle} value={newStudent.year_of_study} onChange={e => setNewStudent({...newStudent, year_of_study: e.target.value})}>
-                  <option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option>
-                </select>
-                <select style={inputStyle} value={newStudent.semester} onChange={e => setNewStudent({...newStudent, semester: e.target.value})}>
-                  <option value="1">Semester 1</option><option value="2">Semester 2</option>
-                </select>
+              <div style={{ marginBottom: "20px", padding: "15px", backgroundColor: "#f8faff", borderRadius: "8px", border: "1px solid #e1e8f0" }}>
+                <div className="uf-flex-between" style={{ marginBottom: "12px" }}>
+                  <strong style={{ color: "#042954", fontSize: "14px" }}>➕ Register New Student</strong>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddDetails(v => !v)}
+                    style={{ padding: "5px 12px", backgroundColor: "#e3eaf6", color: "#042954", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }}
+                  >
+                    {showAddDetails ? "▲ Hide Detailed Info & Documents" : "▼ Show Detailed Info & Documents"}
+                  </button>
+                </div>
+                <div className="uf-form-row" style={{ marginBottom: showAddDetails ? "10px" : "0" }}>
+                  <input style={inputStyle} placeholder="Full Name *" value={newStudent.name} onChange={e => setNewStudent({...newStudent, name: e.target.value})} />
+                  <input style={inputStyle} placeholder="Roll Number *" value={newStudent.roll} onChange={e => setNewStudent({...newStudent, roll: e.target.value})} />
+                  <input style={inputStyle} placeholder="Student ID No (e.g. STU-001)" value={newStudent.student_id_no} onChange={e => setNewStudent({...newStudent, student_id_no: e.target.value})} />
+                  <input style={inputStyle} placeholder="Section e.g. A" value={newStudent.sec} onChange={e => setNewStudent({...newStudent, sec: e.target.value})} />
+                  <input style={inputStyle} placeholder="Username (default: roll no)" value={newStudent.username} onChange={e => setNewStudent({...newStudent, username: e.target.value})} />
+                  <input style={inputStyle} placeholder="Password" value={newStudent.password} onChange={e => setNewStudent({...newStudent, password: e.target.value})} />
+                  <input style={inputStyle} placeholder="Email" type="email" value={newStudent.email} onChange={e => setNewStudent({...newStudent, email: e.target.value})} />
+                  <input style={inputStyle} placeholder="Contact No" value={newStudent.contact_no} onChange={e => setNewStudent({...newStudent, contact_no: e.target.value})} />
+                  <select style={inputStyle} value={newStudent.department_id} onChange={e => setNewStudent({...newStudent, department_id: e.target.value})}>
+                    <option value="">Select Department</option>
+                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                  <select style={inputStyle} value={newStudent.gender} onChange={e => setNewStudent({...newStudent, gender: e.target.value})}>
+                    <option value="">Gender</option>
+                    <option value="Male">Male (M)</option>
+                    <option value="Female">Female (F)</option>
+                  </select>
+                  <select style={inputStyle} value={newStudent.year_of_study} onChange={e => setNewStudent({...newStudent, year_of_study: e.target.value})}>
+                    <option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option>
+                  </select>
+                  <select style={inputStyle} value={newStudent.semester} onChange={e => setNewStudent({...newStudent, semester: e.target.value})}>
+                    <option value="1">Semester 1</option><option value="2">Semester 2</option>
+                  </select>
+                </div>
+                {showAddDetails && (
+                  <StudentDetailFields
+                    values={newStudent}
+                    onChange={(field, val) => setNewStudent(prev => ({ ...prev, [field]: val }))}
+                    inputStyle={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                    labelStyle={labelSm}
+                  />
+                )}
                 <button style={addBtn} onClick={handleAddStudent}>+ Add Student</button>
               </div>
 
@@ -432,13 +609,14 @@ function AdminDashboard() {
                           <table style={tableStyle}>
                             <thead><tr style={theadRow}>
                               <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
-                              <th style={th}>Year/Sem</th><th style={th}>Email</th><th style={th}>Actions</th>
+                              <th style={th}>Fayida FAN</th><th style={th}>Year/Sem</th><th style={th}>Docs</th><th style={th}>Email</th><th style={th}>Actions</th>
                             </tr></thead>
                             <tbody>
                               {students.map((s, i) => (
                                 <tr key={s.id}>
                                   <td style={td}>{i+1}</td><td style={td}>{s.full_name}</td>
                                   <td style={td}>{s.roll_number}</td>
+                                  <td style={td}>{s.fayida_fan_number || "—"}</td>
                                   <td style={td}>
                                     Y{s.year_of_study||1}/S{s.semester||1}
                                     {s.semester_transition_pending && (
@@ -447,9 +625,15 @@ function AdminDashboard() {
                                       </span>
                                     )}
                                   </td>
+                                  <td style={td}>
+                                    <span style={{ fontSize: "12px", color: (s.has_transcript_9_12 && s.has_national_exam_doc) ? "#2e7d32" : "#666", fontWeight: "bold" }}>
+                                      {(s.has_transcript_9_12 ? 1 : 0) + (s.has_national_exam_doc ? 1 : 0)}/2
+                                    </span>
+                                  </td>
                                   <td style={td}>{s.email || "—"}</td>
                                   <td style={{ ...td, whiteSpace: "nowrap" }}>
-                                    <button onClick={() => setEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
+                                    <button onClick={() => openViewStudent(s)} style={{...opBtn, backgroundColor:"#042954", marginRight:"6px"}}>👁️ View</button>
+                                    <button onClick={() => openEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
                                     <button onClick={() => handleDeleteStudent(s.id)} style={delBtn}>Delete</button>
                                   </td>
                                 </tr>
@@ -469,13 +653,14 @@ function AdminDashboard() {
                     <table style={tableStyle}>
                       <thead><tr style={theadRow}>
                         <th style={th}>#</th><th style={th}>Name</th><th style={th}>Roll No</th>
-                        <th style={th}>Department</th><th style={th}>Year/Sem</th><th style={th}>Actions</th>
+                        <th style={th}>Department</th><th style={th}>Fayida FAN</th><th style={th}>Year/Sem</th><th style={th}>Docs</th><th style={th}>Actions</th>
                       </tr></thead>
                       <tbody>
                         {filteredStudents.map((s, i) => (
                           <tr key={s.id}>
                             <td style={td}>{i+1}</td><td style={td}>{s.full_name}</td>
                             <td style={td}>{s.roll_number}</td><td style={td}>{s.department_name || "—"}</td>
+                            <td style={td}>{s.fayida_fan_number || "—"}</td>
                             <td style={td}>
                               Y{s.year_of_study||1}/S{s.semester||1}
                               {s.semester_transition_pending && (
@@ -484,8 +669,14 @@ function AdminDashboard() {
                                 </span>
                               )}
                             </td>
+                            <td style={td}>
+                              <span style={{ fontSize: "12px", color: (s.has_transcript_9_12 && s.has_national_exam_doc) ? "#2e7d32" : "#666", fontWeight: "bold" }}>
+                                {(s.has_transcript_9_12 ? 1 : 0) + (s.has_national_exam_doc ? 1 : 0)}/2
+                              </span>
+                            </td>
                             <td style={{ ...td, whiteSpace: "nowrap" }}>
-                              <button onClick={() => setEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
+                              <button onClick={() => openViewStudent(s)} style={{...opBtn, backgroundColor:"#042954", marginRight:"6px"}}>👁️ View</button>
+                              <button onClick={() => openEditStudent(s)} style={{...opBtn, backgroundColor:"#1976d2", marginRight:"6px"}}>✏️ Edit</button>
                               <button onClick={() => handleDeleteStudent(s.id)} style={delBtn}>Delete</button>
                             </td>
                           </tr>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
+import StudentDetailFields, { INITIAL_STUDENT_DETAILS, pickStudentDetails } from "../components/StudentDetailFields";
 
 function Login() {
   const [mode, setMode]           = useState("login");
@@ -13,7 +14,8 @@ function Login() {
   const [reg, setReg] = useState({
     full_name: "", username: "", password: "", confirm_password: "",
     roll_number: "", section: "", email: "", contact_no: "", department_id: "",
-    gender: "", year_of_study: "1", semester: "1"
+    gender: "", year_of_study: "1", semester: "1",
+    ...INITIAL_STUDENT_DETAILS,
   });
 
   useEffect(() => {
@@ -73,10 +75,11 @@ function Login() {
         gender:        reg.gender || null,
         year_of_study: reg.year_of_study || 1,
         semester:      reg.semester || 1,
+        ...pickStudentDetails(reg),
       });
       const sid = res.data.student_id_no;
       setSuccess(`Account created! Your Student ID is: ${sid} — save it. You can now log in.`);
-      setReg({ full_name: "", username: "", password: "", confirm_password: "", roll_number: "", section: "", email: "", contact_no: "", department_id: "", gender: "", year_of_study: "1", semester: "1" });
+      setReg({ full_name: "", username: "", password: "", confirm_password: "", roll_number: "", section: "", email: "", contact_no: "", department_id: "", gender: "", year_of_study: "1", semester: "1", ...INITIAL_STUDENT_DETAILS });
       setMode("login");
     } catch (err) {
       setError(err.response?.data?.error || "Registration failed.");
@@ -85,7 +88,7 @@ function Login() {
 
   return (
     <div className="uf-login-page">
-      <div className="uf-login-card">
+      <div className="uf-login-card" style={{ maxWidth: mode === "register" ? "760px" : "400px" }}>
 
         {/* Campus Logo */}
         <div style={{ backgroundColor: "#f4f7f6", padding: "20px 0 0", display: "flex", justifyContent: "center" }}>
@@ -141,53 +144,87 @@ function Login() {
           {/* REGISTER FORM */}
           {mode === "register" && (
             <form onSubmit={handleRegister}>
-              <label style={labelStyle}>Full Name *</label>
-              <input style={inputStyle} placeholder="Your full name"
-                value={reg.full_name} onChange={e => setReg({...reg, full_name: e.target.value})} />
-              <label style={labelStyle}>Username *</label>
-              <input style={inputStyle} placeholder="Choose a username"
-                value={reg.username} onChange={e => setReg({...reg, username: e.target.value})} />
-              <label style={labelStyle}>Roll Number *</label>
-              <input style={inputStyle} placeholder="e.g. CS-2024-001"
-                value={reg.roll_number} onChange={e => setReg({...reg, roll_number: e.target.value})} />
-              <label style={labelStyle}>Section</label>
-              <input style={inputStyle} placeholder="e.g. A"
-                value={reg.section} onChange={e => setReg({...reg, section: e.target.value})} />
-              <label style={labelStyle}>Department</label>
-              <select style={inputStyle} value={reg.department_id} onChange={e => setReg({...reg, department_id: e.target.value})}>
-                <option value="">Select your department</option>
-                {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-              <label style={labelStyle}>Gender</label>
-              <select style={inputStyle} value={reg.gender} onChange={e => setReg({...reg, gender: e.target.value})}>
-                <option value="">Select gender</option>
-                <option value="Male">Male (M)</option>
-                <option value="Female">Female (F)</option>
-              </select>
-              <label style={labelStyle}>Year of Study</label>
-              <select style={inputStyle} value={reg.year_of_study} onChange={e => setReg({...reg, year_of_study: e.target.value})}>
-                <option value="1">Year 1</option>
-                <option value="2">Year 2</option>
-                <option value="3">Year 3</option>
-                <option value="4">Year 4</option>
-              </select>
-              <label style={labelStyle}>Semester</label>
-              <select style={inputStyle} value={reg.semester} onChange={e => setReg({...reg, semester: e.target.value})}>
-                <option value="1">Semester 1</option>
-                <option value="2">Semester 2</option>
-              </select>
-              <label style={labelStyle}>Email</label>
-              <input style={inputStyle} type="email" placeholder="your@email.com"
-                value={reg.email} onChange={e => setReg({...reg, email: e.target.value})} />
-              <label style={labelStyle}>Contact No</label>
-              <input style={inputStyle} placeholder="Phone number"
-                value={reg.contact_no} onChange={e => setReg({...reg, contact_no: e.target.value})} />
-              <label style={labelStyle}>Password *</label>
-              <input style={inputStyle} type="password" placeholder="Create a password"
-                value={reg.password} onChange={e => setReg({...reg, password: e.target.value})} />
-              <label style={labelStyle}>Confirm Password *</label>
-              <input style={inputStyle} type="password" placeholder="Repeat password"
-                value={reg.confirm_password} onChange={e => setReg({...reg, confirm_password: e.target.value})} />
+              <div className="uf-grid-2">
+                <div>
+                  <label style={labelStyle}>Full Name *</label>
+                  <input style={inputStyle} placeholder="Your full name"
+                    value={reg.full_name} onChange={e => setReg({...reg, full_name: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Username *</label>
+                  <input style={inputStyle} placeholder="Choose a username"
+                    value={reg.username} onChange={e => setReg({...reg, username: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Roll Number *</label>
+                  <input style={inputStyle} placeholder="e.g. CS-2024-001"
+                    value={reg.roll_number} onChange={e => setReg({...reg, roll_number: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Section</label>
+                  <input style={inputStyle} placeholder="e.g. A"
+                    value={reg.section} onChange={e => setReg({...reg, section: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Department</label>
+                  <select style={inputStyle} value={reg.department_id} onChange={e => setReg({...reg, department_id: e.target.value})}>
+                    <option value="">Select your department</option>
+                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={labelStyle}>Gender</label>
+                  <select style={inputStyle} value={reg.gender} onChange={e => setReg({...reg, gender: e.target.value})}>
+                    <option value="">Select gender</option>
+                    <option value="Male">Male (M)</option>
+                    <option value="Female">Female (F)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={labelStyle}>Year of Study</label>
+                  <select style={inputStyle} value={reg.year_of_study} onChange={e => setReg({...reg, year_of_study: e.target.value})}>
+                    <option value="1">Year 1</option>
+                    <option value="2">Year 2</option>
+                    <option value="3">Year 3</option>
+                    <option value="4">Year 4</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={labelStyle}>Semester</label>
+                  <select style={inputStyle} value={reg.semester} onChange={e => setReg({...reg, semester: e.target.value})}>
+                    <option value="1">Semester 1</option>
+                    <option value="2">Semester 2</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={labelStyle}>Email</label>
+                  <input style={inputStyle} type="email" placeholder="your@email.com"
+                    value={reg.email} onChange={e => setReg({...reg, email: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Contact No</label>
+                  <input style={inputStyle} placeholder="Phone number"
+                    value={reg.contact_no} onChange={e => setReg({...reg, contact_no: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Password *</label>
+                  <input style={inputStyle} type="password" placeholder="Create a password"
+                    value={reg.password} onChange={e => setReg({...reg, password: e.target.value})} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Confirm Password *</label>
+                  <input style={inputStyle} type="password" placeholder="Repeat password"
+                    value={reg.confirm_password} onChange={e => setReg({...reg, confirm_password: e.target.value})} />
+                </div>
+              </div>
+
+              <StudentDetailFields
+                values={reg}
+                onChange={(field, val) => setReg(prev => ({ ...prev, [field]: val }))}
+                inputStyle={inputStyle}
+                labelStyle={labelStyle}
+              />
+
               <button type="submit" style={primaryBtn}>Create Account</button>
               <p style={{ textAlign: "center", fontSize: "13px", color: "#888", marginTop: "15px" }}>
                 Already have an account?{" "}

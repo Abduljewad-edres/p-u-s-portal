@@ -52,6 +52,34 @@ const UserSchema = new mongoose.Schema({
   student_id_no: { type: String, default: null },
   teacher_id_no: { type: String, default: null },
   profile_photo: { type: String, default: null },
+  // Detailed student registration information
+  date_of_birth:           { type: String, default: null },
+  place_of_birth:          { type: String, default: null },
+  nationality:             { type: String, default: null },
+  address:                 { type: String, default: null },
+  fayida_fan_number:       { type: String, default: null },
+  economic_status:         { type: String, default: null },
+  emergency_contact_name:  { type: String, default: null },
+  emergency_contact_phone: { type: String, default: null },
+  // Educational background
+  primary_school_name:     { type: String, default: null },
+  primary_school_year:     { type: String, default: null },
+  secondary_school_name:   { type: String, default: null },
+  secondary_school_year:   { type: String, default: null },
+  education_background:    { type: String, default: null },
+  national_exam_score:     { type: String, default: null },
+  // Family details (father & mother)
+  father_name:             { type: String, default: null },
+  father_phone:            { type: String, default: null },
+  father_occupation:       { type: String, default: null },
+  father_address:          { type: String, default: null },
+  mother_name:             { type: String, default: null },
+  mother_phone:            { type: String, default: null },
+  mother_occupation:       { type: String, default: null },
+  mother_address:          { type: String, default: null },
+  // Educational documents (base64 images)
+  transcript_9_12_image:   { type: String, default: null },
+  national_exam_doc_image: { type: String, default: null },
   // Tracks if a semester transition fee is pending approval before enrolling in the new semester
   semester_transition_pending: { type: Boolean, default: false },
   created_at:    { type: Date, default: Date.now }
@@ -241,6 +269,35 @@ async function seedDefaults() {
 const plain = doc => doc ? { ...doc.toObject(), id: doc._id.toString(), _id: undefined } : null;
 const plainAll = docs => docs.map(plain);
 
+const STUDENT_DETAIL_FIELDS = [
+  'date_of_birth', 'place_of_birth', 'nationality', 'address',
+  'fayida_fan_number', 'economic_status', 'emergency_contact_name', 'emergency_contact_phone',
+  'primary_school_name', 'primary_school_year', 'secondary_school_name', 'secondary_school_year',
+  'education_background', 'national_exam_score',
+  'father_name', 'father_phone', 'father_occupation', 'father_address',
+  'mother_name', 'mother_phone', 'mother_occupation', 'mother_address',
+  'transcript_9_12_image', 'national_exam_doc_image',
+];
+
+function extractStudentDetails(body) {
+  const details = {};
+  for (const field of STUDENT_DETAIL_FIELDS) {
+    if (body[field] !== undefined) {
+      details[field] = body[field] || null;
+    }
+  }
+  return details;
+}
+
+function pickStudentDetailResponse(u) {
+  const out = {};
+  for (const field of STUDENT_DETAIL_FIELDS) {
+    if (field === 'transcript_9_12_image' || field === 'national_exam_doc_image') continue;
+    out[field] = u[field] || null;
+  }
+  return out;
+}
+
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 // ── AUTH ──────────────────────────────────────────────────────────────────────
@@ -351,18 +408,64 @@ app.get('/admin/stats', async (_req, res) => {
 // ── ADMIN STUDENTS ────────────────────────────────────────────────────────────
 app.get('/admin/students', async (_req, res) => {
   try {
-    const docs = await User.find({ role: 'student' }).populate('department_id', 'name').sort({ full_name: 1 });
-    res.json(docs.map(u => ({
-      id: u._id.toString(), username: u.username, full_name: u.full_name,
-      roll_number: u.roll_number, section: u.section, gender: u.gender,
-      contact_no: u.contact_no, email: u.email, created_at: u.created_at,
-      year_of_study: u.year_of_study, semester: u.semester,
+    const [docs, transcriptIds, examDocIds] = await Promise.all([
+      User.find({ role: 'student' })
+        .select('-transcript_9_12_image -national_exam_doc_image -password')
+        .populate('department_id', 'name')
+        .sort({ full_name: 1 }),
+      User.find({ role: 'student', transcript_9_12_image: { $nin: [null, ''] } }).distinct('_id'),
+      User.find({ role: 'student', national_exam_doc_image: { $nin: [null, ''] } }).distinct('_id'),
+    ]);
+    const hasTranscriptSet = new Set(transcriptIds.map(id => id.toString()));
+    const hasExamDocSet = new Set(examDocIds.map(id => id.toString()));
+
+    res.json(docs.map(u => {
+      const id = u._id.toString();
+      return {
+        id, username: u.username, full_name: u.full_name,
+        roll_number: u.roll_number, section: u.section, gender: u.gender,
+        contact_no: u.contact_no, email: u.email, created_at: u.created_at,
+        year_of_study: u.year_of_study, semester: u.semester,
+        student_id_no: u.student_id_no || null,
+        department_name: u.department_id?.name || null,
+        department_id: u.department_id?._id?.toString() || null,
+        semester_transition_pending: u.semester_transition_pending || false,
+        profile_photo: u.profile_photo || null,
+        ...pickStudentDetailResponse(u),
+        has_transcript_9_12: hasTranscriptSet.has(id),
+        has_national_exam_doc: hasExamDocSet.has(id),
+      };
+    }));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/admin/students/:id/details', async (req, res) => {
+  try {
+    const u = await User.findOne({ _id: req.params.id, role: 'student' })
+      .select('-password')
+      .populate('department_id', 'name');
+    if (!u) return res.status(404).json({ error: 'Student not found' });
+    res.json({
+      id: u._id.toString(),
+      username: u.username,
+      full_name: u.full_name,
+      roll_number: u.roll_number,
+      section: u.section,
+      gender: u.gender,
+      contact_no: u.contact_no,
+      email: u.email,
+      created_at: u.created_at,
+      year_of_study: u.year_of_study,
+      semester: u.semester,
       student_id_no: u.student_id_no || null,
       department_name: u.department_id?.name || null,
       department_id: u.department_id?._id?.toString() || null,
       semester_transition_pending: u.semester_transition_pending || false,
       profile_photo: u.profile_photo || null,
-    })));
+      ...pickStudentDetailResponse(u),
+      transcript_9_12_image: u.transcript_9_12_image || null,
+      national_exam_doc_image: u.national_exam_doc_image || null,
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -378,6 +481,7 @@ app.post('/admin/add-student', async (req, res) => {
       contact_no: contact_no || null, email: email || null,
       year_of_study: year_of_study || 1, semester: semester || 1,
       student_id_no: student_id_no || `STU-${Date.now()}`,
+      ...extractStudentDetails(req.body),
     });
     res.json({ message: 'Student added!', id: u._id.toString() });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -413,6 +517,7 @@ app.put('/admin/students/:id', async (req, res) => {
       year_of_study: newYear,
       semester: newSem,
       student_id_no: student_id_no || undefined,
+      ...extractStudentDetails(req.body),
       // If semester changed, mark transition pending so student must pay before enrolling
       ...(isTransition ? { semester_transition_pending: true } : {}),
     }, { new: true });
@@ -651,6 +756,7 @@ app.post('/student/register', async (req, res) => {
       year_of_study: year_of_study || 1,
       semester: semester || 1,
       student_id_no: `STU-${Date.now()}`,
+      ...extractStudentDetails(req.body),
     });
     res.json({ message: 'Registered successfully!', student_id_no: u.student_id_no });
   } catch (err) {
